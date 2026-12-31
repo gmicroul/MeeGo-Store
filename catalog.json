@@ -1,14 +1,15 @@
 {
-  "revision": 2,
-  "batch": "5t-v5-002",
+  "revision": 3,
+  "batch": "5t-v5-003",
   "packages": [
     {
       "package": "meego-guide",
       "name": "使用指南",
       "category": "帮助",
-      "description": "离线阅读 MeeGo v5 桌面手势、任务切换和商店使用说明。",
-      "version": "1.0.0-1+meego5.1",
-      "release": "guide-v1.0.0"
+      "description": "离线阅读 MeeGo v5 桌面手势、任务切换和商店使用说明。新版增加代理、截图和录屏说明。",
+      "version": "1.1.0-1+meego5.1",
+      "release": "guide-v1.1.0",
+      "previous": {"version": "1.0.0-1+meego5.1", "release": "guide-v1.0.0"}
     },
     {
       "package": "ibaotv-meego",
