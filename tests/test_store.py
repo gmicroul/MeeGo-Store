@@ -14,7 +14,11 @@ class CatalogTests(unittest.TestCase):
         data = store.verify()
         self.assertTrue(data['packages'])
         for row in data['packages']:
-            self.assertEqual(row['status'], 'pending')
+            if row['package'] in ('meego-guide','meego-store'):
+                self.assertEqual(row['status'],'available')
+                self.assertIn('release',row)
+            else:
+                self.assertEqual(row['status'], 'pending')
             self.assertNotIn('url', row)
 
     def test_changed_bytes_are_rejected(self):

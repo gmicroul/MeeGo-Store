@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Build a signed preview catalog and stage its exact packages in a draft."""
+"""Build a signed catalog. Only pending packages go to the review draft."""
 import argparse
 import hashlib
 import json
@@ -41,7 +41,16 @@ def manifest():
         name = app['package']
         require(re.fullmatch(r'[a-z0-9][a-z0-9.-]+', name) and name not in names, name)
         require(re.fullmatch(r'[0-9][a-zA-Z0-9.+~-]+', app['version']), name)
-        require(set(app) <= {'package','name','description','version','runtime','category'}, name)
+        require(set(app) <= {'package','name','description','version','runtime','category','release','previous'}, name)
+        if 'release' in app:
+            require(name in ('meego-store','meego-guide'),name)
+            require(re.fullmatch(r'[a-z0-9][a-zA-Z0-9.-]{0,63}',app['release']),name)
+        if 'previous' in app:
+            prev=app['previous']
+            require('release' in app and set(prev)=={'version','release'},name)
+            require(re.fullmatch(r'[a-z0-9][a-zA-Z0-9.-]{0,63}',prev['release']),name)
+            require(re.fullmatch(r'[0-9][a-zA-Z0-9.+~-]+',prev['version']),name)
+            require(subprocess.run(['dpkg','--compare-versions',prev['version'],'lt',app['version']]).returncode==0,name)
         names.add(name)
     require(names, 'empty catalog')
     return data
@@ -53,6 +62,11 @@ def filename(app):
 
 def package(src, app):
     name = app['package']
+    if name in ('meego-guide','meego-store'):
+        folder=ROOT/('guide' if name=='meego-guide' else 'client')/'dist'
+        path=folder/filename(app)
+        require(not path.is_symlink() and path.resolve().is_relative_to(ROOT),str(path))
+        return path
     folder = 'utdeck-meego' if name == 'utdeck-wine-5t' else name
     path = src / folder / filename(app)
     require(not path.is_symlink() and path.resolve().is_relative_to(src.resolve()), str(path))
@@ -62,7 +76,7 @@ def package(src, app):
 def build(src):
     data = manifest()
     rows = []
-    for app in data['packages']:
+    def metadata(app):
         path = package(src, app)
         digest = sha(path)
         require(digest == Path(str(path)+'.sha256').read_text().split()[0], f'checksum: {path.name}')
@@ -70,9 +84,14 @@ def build(src):
             return output('dpkg-deb', '-f', path, key)
         for key, value in [('Package', app['package']), ('Version', app['version']), ('Architecture','arm64')]:
             require(field(key) == value, f'{path.name}: wrong {key}')
-        rows.append({**app, 'status': 'pending', 'bytes': path.stat().st_size,
+        row={**app, 'status': 'available' if 'release' in app else 'pending', 'bytes': path.stat().st_size,
                      'installedBytes': int(field('Installed-Size')) * 1024,
-                     'depends': field('Depends'), 'sha256': digest})
+                     'depends': field('Depends'), 'sha256': digest}
+        if 'previous' in app:
+            row['previous']=metadata({'package':app['package'],**app['previous']})
+        return row
+    for app in data['packages']:
+        rows.append(metadata(app))
     return {'schema': 1, 'target': TARGET, **data, 'packages': rows}
 
 
@@ -93,8 +112,13 @@ def verify(index=INDEX, sig=SIG):
     require(all(data[k] == source[k] for k in ('revision','batch')), 'revision mismatch')
     versions = {p['package']:p['version'] for p in data['packages']}
     for app, row in zip(source['packages'], data['packages'], strict=True):
-        require(all(row[k] == v for k,v in app.items()), 'catalog mismatch')
-        require(row['status'] == 'pending' and 'url' not in row, 'unexpected download')
+        require(all(row[k] == v for k,v in app.items() if k!='previous'), 'catalog mismatch')
+        require(row['status'] == ('available' if 'release' in app else 'pending') and 'url' not in row, 'unexpected download')
+        require(('previous' in app)==('previous' in row),'unexpected recovery package')
+        if 'previous' in app:
+            old=row['previous']
+            require(old['package']==row['package'] and old['status']=='available' and
+                    all(old[k]==v for k,v in app['previous'].items()) and re.fullmatch(r'[0-9a-f]{64}',old['sha256']), 'invalid recovery package')
         require(re.fullmatch(r'[0-9a-f]{64}', row['sha256']), 'invalid digest')
         require(row['bytes'] > 0 and row['installedBytes'] > 0, 'invalid sizes')
         for name, v in re.findall(r'([a-z0-9.-]+) \(= ([^)]*)\)', row['depends']):
@@ -124,6 +148,7 @@ def stage(src, target):
     require(encode(build(src)) == INDEX.read_bytes(), 'metadata or package changed')
     target.mkdir(parents=True, exist_ok=False)
     for row in data['packages']:
+        if row['status']!='pending':continue
         path = package(src, row)
         # Avoid GitHub normalizing special characters in uploaded filenames.
         dest = target / (row['package'] + '_arm64.deb')

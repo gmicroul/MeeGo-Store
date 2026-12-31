@@ -1,7 +1,15 @@
 {
-  "revision": 1,
-  "batch": "5t-v5-001",
+  "revision": 2,
+  "batch": "5t-v5-002",
   "packages": [
+    {
+      "package": "meego-guide",
+      "name": "使用指南",
+      "category": "帮助",
+      "description": "离线阅读 MeeGo v5 桌面手势、任务切换和商店使用说明。",
+      "version": "1.0.0-1+meego5.1",
+      "release": "guide-v1.0.0"
+    },
     {
       "package": "ibaotv-meego",
       "name": "小宝影院",
