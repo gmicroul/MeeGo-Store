@@ -246,7 +246,7 @@ def run(action,name,revision,digest,installed,proxy):
         report('正在卸载…' if action=='remove' else '正在安装…')
         apply(action,p,old,path,backup)
     text={'install':'安装完成。','upgrade':'升级完成。','remove':'已卸载，用户数据保留。'}[action]
-    if name in catalog.DESKTOP or name=='meego-store':text+='请保存工作并重启手机以刷新桌面。'
+    if name=='meego-store':text+='请保存工作并重启手机以启用新版商店。'
     report(text,done=True)
 
 

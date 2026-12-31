@@ -5,8 +5,8 @@
     "system": "MeeGo v5",
     "architecture": "arm64"
   },
-  "revision": 5,
-  "batch": "5t-v5-005",
+  "revision": 6,
+  "batch": "5t-v5-006",
   "packages": [
     {
       "package": "meego-guide",
@@ -36,13 +36,23 @@
       "name": "MeeGo Store",
       "category": "系统工具",
       "description": "浏览签名目录，安装和管理已上架的应用。在我的应用中可单独设置商店下载代理。",
-      "version": "0.2.0-1+meego5.1",
-      "release": "client-v0.2.0",
+      "version": "0.2.1-1+meego5.1",
+      "release": "client-v0.2.1",
+      "previous": {
+        "package": "meego-store",
+        "version": "0.2.0-1+meego5.1",
+        "release": "client-v0.2.0",
+        "status": "available",
+        "bytes": 62668,
+        "installedBytes": 217088,
+        "depends": "python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt",
+        "sha256": "b34712bc1a32c8f087faafb997eb496a61602af0ba3d6bd5de64572b26a9a4b7"
+      },
       "status": "available",
-      "bytes": 62668,
-      "installedBytes": 217088,
+      "bytes": 64800,
+      "installedBytes": 233472,
       "depends": "python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt",
-      "sha256": "b34712bc1a32c8f087faafb997eb496a61602af0ba3d6bd5de64572b26a9a4b7"
+      "sha256": "90e87870c0a974ff75dcb641641c36faac456d4f44f85b30701570abd435d1e2"
     },
     {
       "package": "ibaotv-meego",

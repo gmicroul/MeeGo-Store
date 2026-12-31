@@ -1,5 +1,7 @@
 import QtQuick
 import N9.Store 1.0
+import N9.Shot 1.0
+import N9.Recorder 1.0
 import "file:///home/phablet/n9-shell" as N9
 
 Rectangle {
@@ -226,7 +228,9 @@ Rectangle {
     Flickable{
         id:detail;anchors.fill:list;clip:true;visible:!!page.details;contentHeight:card.height+36*page.u
         readonly property var app:page.details || ({package:"",name:"",category:"",version:"",bytes:0,installedBytes:0,description:"",requirements:[],missing:[],blockedBy:[]})
-        readonly property bool inUse:!!app.desktop && page.openTasks.includes(page.shortcut(app.package))
+        readonly property bool capturing:(app.package==="screenshot-meego" && !!ShotControl.state.busy) ||
+            (app.package==="sail-recorder-meego" && ["starting","recording","stopping"].includes(RecorderControl.state.phase))
+        readonly property bool inUse:capturing || (!!app.desktop && page.openTasks.includes(page.shortcut(app.package)))
         readonly property bool removable:!!app.available && !!app.installed && app.package!=="meego-store"
         Column{
             id:card;width:parent.width
@@ -251,8 +255,8 @@ Rectangle {
             Item{visible:!!detail.app.newer;width:1;height:10*page.u}
             Button{visible:detail.removable && !detail.inUse && !detail.app.blockedBy.length;blue:false;label:"卸载";onClicked:page.ask("remove")}
             Info{visible:detail.removable && !!detail.app.blockedBy.length;text:"暂不能卸载，以下应用依赖此包："+detail.app.blockedBy.join("、")}
-            Info{visible:detail.inUse;text:"请先关闭此应用的任务卡，再升级或卸载。"}
-            Info{visible:!!detail.app.desktop;text:"安装、升级或卸载后请重启手机，桌面图标才会刷新。"}
+            Info{visible:detail.inUse;text:detail.capturing?"请先等待截图完成或停止录屏。":"请先关闭此应用的任务卡，再升级或卸载。"}
+            Info{visible:detail.app.package==="meego-store" && !!detail.app.newer;text:"商店自身升级后，请保存工作并重启手机。"}
             Item{height:18*page.u;width:1}
             Info{text:detail.app.description;color:"#292929";font.pixelSize:23*page.u}
             Rule{}
@@ -309,7 +313,7 @@ Rectangle {
                 readonly property var op:Catalog.operation
                 readonly property string verb:page.pending?({install:"安装",upgrade:"升级",remove:"卸载"})[page.pending.action]:""
                 Info{
-                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes))+(page.pending.app.desktop?"\n完成后请重启手机。":""):
+                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes))+(page.pending.app.package==="meego-store"?"\n完成后请重启手机。":""):
                         (prompt.op.message||"正在准备…")+(Catalog.working && prompt.op.progress>=0?"  "+prompt.op.progress+"%":"")
                     color:"#222";font.pixelSize:24*page.u;horizontalAlignment:Text.AlignHCenter
                 }

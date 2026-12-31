@@ -85,7 +85,7 @@ def verify(raw, signature):
 
 
 def fetch(path):
-    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.2.1',
+    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.3.0',
                                                        'Cache-Control':'no-cache',
                                                        'Accept':'application/vnd.github+json'})
     with connect(request,6) as r:

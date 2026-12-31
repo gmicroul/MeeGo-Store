@@ -5,6 +5,8 @@
 #include <QJsonObject>
 #include <QTimer>
 #include <QFile>
+#include <QFileInfo>
+#include <QFileSystemWatcher>
 #include <QRegularExpression>
 #include <QSettings>
 
@@ -13,17 +15,51 @@ class Catalog : public QObject {
     Q_PROPERTY(QVariantMap state READ state NOTIFY changed)
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     Q_PROPERTY(QString guide READ guide NOTIFY guideChanged)
+    Q_PROPERTY(QVariantMap desktop READ desktop NOTIFY desktopChanged)
+    Q_PROPERTY(QString changing READ changing NOTIFY progressChanged)
     Q_PROPERTY(QString proxy READ proxy NOTIFY proxyChanged)
     Q_PROPERTY(QVariantMap operation READ operation NOTIFY progressChanged)
     Q_PROPERTY(bool working READ working NOTIFY progressChanged)
     QSettings settings{"/root/.config/N9/meego-store.ini",QSettings::IniFormat};
     QProcess service;
-    QString page,address;
+    QString page,address,package;
+    QFileSystemWatcher watcher;
+    QTimer settle;
+    QVariantMap entries{{"小宝影院",false},{"录屏",false},{"UTDeck",false},{"截图",false}};
     QVariantMap progress;
     bool active=false;
-    void syncGuide(){
+    void syncDesktop(){
+        // dpkg replaces status atomically. Watch its parent, and publish only
+        // configured packages after the transaction (including rollback).
+        if(active)return;
+        QFile status("/var/lib/dpkg/status");
+        if(!status.open(QIODevice::ReadOnly))return;
+        QByteArray data="\n"+status.readAll();
+        if(status.error()!=QFileDevice::NoError || data.size()<2)return;
+        auto installed=[&data](const QByteArray &name){
+            auto start=data.indexOf("\nPackage: "+name+"\n");
+            if(start<0)return false;
+            auto end=data.indexOf("\n\n",start+1);
+            auto record=data.mid(start,end<0 ? -1 : end-start);
+            return record.contains("\nArchitecture: arm64\n") &&
+                (record.contains("\nStatus: install ok installed\n") || record.contains("\nStatus: hold ok installed\n"));
+        };
+        bool cinema=installed("ibaotv-meego") && QFileInfo("/opt/ibaotv-native/start").isExecutable() &&
+            QFileInfo("/opt/ibaotv-native/ibaotv-native").isExecutable() && QFileInfo("/opt/ibaotv-native/node/bin/node").isExecutable();
+        bool recorder=installed("sail-recorder-meego") && QFile::exists("/opt/sail-recorder-meego/ui/Recorder.qml") &&
+            QFileInfo("/opt/sail-recorder-meego/encode").isExecutable();
+        bool deck=recorder && installed("utdeck-wine-5t") && QFileInfo("/opt/utdeck-wine-5t/bin/wine").isExecutable() &&
+            installed("utdeck-meego") && QFile::exists("/opt/utdeck-meego/Deck.qml") && QFileInfo("/opt/utdeck-meego/start").isExecutable();
+        bool shot=deck && cinema && installed("screenshot-meego") && QFile::exists("/opt/screenshot-meego/ui/Shot.qml") &&
+            QFileInfo("/opt/screenshot-meego/write").isExecutable();
+        QVariantMap current{{"小宝影院",cinema},{"录屏",recorder},{"UTDeck",deck},{"截图",shot}};
+        if(current!=entries){
+            entries=current;
+            qInfo()<<"MeeGo desktop:"<<entries;
+            emit desktopChanged();
+        }
         QString next;
-        for(const auto &v:{"110","100"}){
+        if(installed("meego-guide"))for(const auto &v:{"110","100"}){
             QString path=QString("/opt/meego-guide/Guide%1.qml").arg(v);
             if(QFile::exists(path)){next=QUrl::fromLocalFile(path).toString();break;}
         }
@@ -42,12 +78,12 @@ class Catalog : public QObject {
             progress={{"message",QStringLiteral("操作中断，请检查安装状态。")}};
         progress["cancellable"]=false;
         qInfo()<<"Store transaction:"<<ok<<progress.value("message").toString();
-        syncGuide();emit progressChanged();refresh(false);
+        syncDesktop();emit progressChanged();refresh(false);
     }
     QProcess task;
     QTimer timeout;
     QVariantMap info;
-    bool running=false;
+    bool running=false,refreshPending=false;
     void receive(){
         while(task.canReadLine()){
             const auto data=QJsonDocument::fromJson(task.readLine()).object();
@@ -61,10 +97,22 @@ class Catalog : public QObject {
         timeout.stop();running=false;
         if(!ok || info.isEmpty())info["warning"]=QStringLiteral("暂时无法读取目录，请重试。");
         emit changed();
+        if(refreshPending){refreshPending=false;refresh(false);}
     }
 public:
     Catalog(){
-        syncGuide();address=settings.value("proxy").toString();
+        settle.setSingleShot(true);
+        connect(&watcher,&QFileSystemWatcher::directoryChanged,this,[this]{settle.start(200);});
+        connect(&settle,&QTimer::timeout,this,[this]{
+            const auto previous=entries;
+            const auto guidePage=page;
+            syncDesktop();
+            if(info.isEmpty() || (previous==entries && guidePage==page))return;
+            if(running)refreshPending=true;
+            else refresh(false);
+        });
+        watcher.addPath("/var/lib/dpkg");
+        syncDesktop();address=settings.value("proxy").toString();
         connect(&service,&QProcess::readyReadStandardOutput,this,&Catalog::readProgress);
         connect(&service,&QProcess::finished,this,[this](int code,QProcess::ExitStatus s){complete(!code && s==QProcess::NormalExit);});
         connect(&service,&QProcess::errorOccurred,this,[this](QProcess::ProcessError e){if(e==QProcess::FailedToStart)complete(false);});
@@ -84,6 +132,8 @@ public:
     QVariantMap state()const{return info;}
     bool busy()const{return running;}
     QString guide()const{return page;}
+    QVariantMap desktop()const{return entries;}
+    QString changing()const{return active ? package : QString();}
     QString proxy()const{return address;}
     QVariantMap operation()const{return progress;}
     bool working()const{return active;}
@@ -110,7 +160,7 @@ public:
         if(!QRegularExpression("^[a-f0-9]{64}$").match(digest).hasMatch() ||
            !QRegularExpression("^[a-zA-Z0-9.+:~-]{0,100}$").match(installed).hasMatch())return;
         QFile::remove("/run/meego-store.cancel");
-        active=true;progress.clear();emit progressChanged();
+        package=name;active=true;progress.clear();emit progressChanged();
         service.start("/usr/bin/systemd-run",{"--quiet","--pipe","--wait","--collect","--unit=meego-store-job",
             "--description=MeeGo Store package transaction","--property=PrivateTmp=yes","--property=UMask=0077","--","/usr/bin/python3","-I","-B",
             "/opt/meego-store/transaction.py",action,name,QString::number(revision),digest,
@@ -123,6 +173,7 @@ public:
             "/usr/bin/python3","-I","-B","/opt/meego-store/catalog.py",force?"refresh":"open",address});
     }
 signals:
+    void desktopChanged();
     void changed();
     void guideChanged();
     void proxyChanged();

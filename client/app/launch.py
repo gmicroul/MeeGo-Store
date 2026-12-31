@@ -3,10 +3,9 @@ import hashlib, os, runpy, subprocess, sys, tempfile
 from pathlib import Path
 
 base = Path('/home/phablet/n9-shell')
-shot = Path('/opt/screenshot-meego/launch.py')
 app = Path('/opt/meego-store')
-rec = Path('/opt/sail-recorder-meego/launch.py')
-deck = Path('/opt/utdeck-meego/launch.py')
+desktop = app/'desktop'
+rec,deck,shot = (desktop/n for n in ('recorder.py','deck.py','shot.py'))
 platform = Path('/usr/lib/aarch64-linux-gnu/qt6/qml/N9/Platform/libn9platform.so')
 expected = {
     rec:'5810f2c8928af9417185bfb943a2c0ec4f7bcc0c65b98ade890d1df9cf9aa0c4',
@@ -31,10 +30,32 @@ def change(name,text):
             raise RuntimeError(name+': desktop mismatch')
         text=text.replace(anchor,new)
     text='import N9.Store 1.0\n'+text
+    if name=='N9Compositor.qml':
+        # Keep the capture endpoints attached to the output. The shell blocks
+        # them on lock, disconnect, removal and during package replacement.
+        replace('/opt/screenshot-meego/ui/Overlay.qml','/opt/meego-store/desktop/Overlay.qml')
+        return text
+    if name=='StatusMenu.qml':
+        replace('width:parent.width;height:168','visible:!!Catalog.desktop["截图"]\n            width:parent.width;height:168')
+        replace('readonly property string phase:', 'visible:!!Catalog.desktop["录屏"]\n            readonly property string phase:')
+        for label,icon in [('截图','screenshot-meego/ui/shot.png'),('录屏','sail-recorder-meego/ui/sail-recorder.png')]:
+            path='"file:///opt/'+icon+'"'
+            replace('iconSource:'+(' ' if label=='录屏' else '')+path,
+                    'iconSource:Catalog.desktop["'+label+'"] ? '+path+' : ""')
+        return text
     if name=='N9Shell.qml':
+        # Only the game launcher watches installation directories on v5.
+        replace('CinemaLauncher.installed ? [cinemaApp] : []','[cinemaApp]')
+        replace('value:shell.locked || !HardwareInput.displayOn',
+                'value:!Catalog.desktop["截图"] || Catalog.changing==="screenshot-meego" || shell.locked || !HardwareInput.displayOn')
+        replace('property: "blocked"; value: shell.locked',
+                'property: "blocked"; value: !Catalog.desktop["录屏"] || Catalog.changing==="sail-recorder-meego" || shell.locked')
+        replace('        if (!findApp(name))','''        const changing = ({"screenshot-meego":"截图","sail-recorder-meego":"录屏",
+                           "utdeck-meego":"UTDeck","ibaotv-meego":"小宝影院","meego-guide":"使用指南"})[Catalog.changing]
+        if (name === changing || !findApp(name))''')
         end=text.index('\n\n    readonly property var ',text.index('    property var apps:'))
         if not text[:end].endswith('])'):raise RuntimeError('unexpected apps model')
-        text=text[:end]+'''.concat([
+        text=text[:end]+'''.filter(a=>Catalog.desktop[a.name] !== false).concat([
         { name: "Store", icon: "icons/meego/icon-l-ovi-store.png", glyph: "S", colorA: "#4197da", colorB: "#18329e" }],
         Catalog.guide ? [{name:"使用指南",icon:"icons/meego/icon-l-user-guide.png",glyph:"?",colorA:"#239dd5",colorB:"#146aa0"}] : [])'''+text[end:]
         replace('            id: appView\n', '''            id: appView
@@ -45,6 +66,13 @@ def change(name,text):
             onStoreHome:shell.returnToHome(false)
             Connections {
                 target: Catalog
+                function onDesktopChanged(){
+                    for (const name of shell.openApps.slice()) {
+                        if (Catalog.desktop[name] !== false) continue
+                        if (shell.screen==="app" && shell.currentAppName===name) shell.returnToHome(true)
+                        else shell.removeOpenApp(name)
+                    }
+                }
                 function onGuideChanged(){
                     if(shell.currentAppName==="使用指南" && shell.screen==="app")shell.returnToHome(true)
                     else shell.removeOpenApp("使用指南")
@@ -52,6 +80,8 @@ def change(name,text):
             }
 ''')
     else:
+        replace('source: "file:///opt/ibaotv-native/ibaotv-native-256.png"',
+                'source: Catalog.desktop["小宝影院"] ? "file:///opt/ibaotv-native/ibaotv-native-256.png" : ""')
         replace('    id: appView\n','    id: appView\n    property var storeEntries: []\n    signal storeLaunch(string name)\n    signal storeHome()\n')
         replace('    readonly property var livePages: ({','    readonly property var livePages: ({\n        Store: storeLoader, "使用指南": guideLoader,')
         replace('        Loader {\n            id: phoneLoader','''        Loader {
@@ -85,42 +115,45 @@ def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
 
-def compose(enabled):
-    files={n:(base/n).read_bytes() for n in ('N9Shell.qml','AppView.qml','StatusMenu.qml')}
-    layout=layouts[hashlib.sha256(files['N9Shell.qml']).hexdigest()]
-    if (hashlib.sha256(files['AppView.qml']).hexdigest(),digest(platform))!=layout:
-        raise RuntimeError('unsupported v5 layout')
-    if not enabled <= {rec,deck,shot} or (deck in enabled and rec not in enabled) or (shot in enabled and (deck not in enabled or layout[1].startswith('16f4'))):
-        raise RuntimeError('incomplete legacy integration')
-    for path in enabled | {base/'StatusMenu.qml'} | ({shot.parent/'libn9platform.so'} if shot in enabled else set()):
-        if digest(path)!=expected[path]:raise RuntimeError('unsupported '+path.name)
-    layers={path:runpy.run_path(str(path)) for path in enabled}
-    for name,data in files.items():
-        text=layers[rec]['adapt'](name,data) if rec in enabled else data.decode()
-        if deck in enabled and name!='StatusMenu.qml':text=layers[deck]['change'](name,text)
-        if shot in enabled:text=layers[shot]['change'](name,text)
-        files[name]=change(name,text) if name!='StatusMenu.qml' else text
+def compose(unit):
+    if unit=='shell':
+        if (digest(base/'AppView.qml'),digest(platform))!=layouts.get(digest(base/'N9Shell.qml')):
+            raise RuntimeError('unsupported v5 layout')
+        names=('N9Shell.qml','AppView.qml','StatusMenu.qml')
+    else:
+        if digest(base/'N9Compositor.qml') not in ('117df373dacb253f528c4278f5f0e90419eeb80ef2a678f6db4a7be60b8dc9dc',
+                                                    '5ab26eea8ce51ea04540e9653ee0287428f24ae4440d51bb6a64dc279069793c'):
+            raise RuntimeError('unsupported compositor')
+        names=('N9Compositor.qml',)
+    for path,sha in expected.items():
+        if digest(path)!=sha:raise RuntimeError('unsupported '+path.name)
+    layers={path:runpy.run_path(str(path)) for path in (rec,deck,shot)}
+    files={}
+    for name in names:
+        data=((base if name=='StatusMenu.qml' else desktop)/name).read_bytes()
+        text=layers[rec]['adapt'](name,data)
+        if name in ('N9Shell.qml','AppView.qml'):text=layers[deck]['change'](name,text)
+        files[name]=change(name,layers[shot]['change'](name,text))
     return files
 
 
-def activate(check):
+def activate(unit,check):
     if os.path.samefile('/proc/1/ns/mnt','/proc/self/ns/mnt'):
         raise RuntimeError('private mounts required')
-    enabled={path for path in (rec,deck,shot) if path.is_file()}
-    files={base/n:text.encode() for n,text in compose(enabled).items()}
+    files={base/n:text.encode() for n,text in compose(unit).items()}
     # Give inline QML components a fresh mtime per session (Qt 6.4 cache).
-    files[app/'Store.qml']=(app/'Store.qml').read_bytes()
+    page=app/'Store.qml' if unit=='shell' else desktop/'Overlay.qml'
+    files[page]=page.read_bytes()
     mounted=[]
     def bind(src,dst):
         subprocess.run(['/usr/bin/mount','-o','bind,ro',src,dst],check=True)
         mounted.append(dst)
     try:
-        if shot in enabled:bind(shot.parent/'libn9platform.so',platform)
+        if unit=='shell':bind(desktop/'libn9platform.so',platform)
         for dst,data in files.items():
             with tempfile.NamedTemporaryFile(dir='/run/n9-wayland') as fresh:
                 fresh.write(data);fresh.flush();bind(fresh.name,dst)
-        imports=[app]+[path.parent for path in (shot,deck,rec) if path in enabled]
-        os.environ['QML_IMPORT_PATH']=os.environ['QML2_IMPORT_PATH']=':'.join(str(p/'qml') for p in imports)
+        os.environ['QML_IMPORT_PATH']=os.environ['QML2_IMPORT_PATH']=str(app/'qml')
         if check:subprocess.run(['/home/.v5-graphics/store-check',*files],check=True)
     except Exception:
         for dst in reversed(mounted):subprocess.run(['/usr/bin/umount',dst])
@@ -128,13 +161,17 @@ def activate(check):
 
 
 if __name__=='__main__':
+    unit=sys.argv[1]
+    if unit not in ('shell','compositor'):sys.exit(2)
     check='--check' in sys.argv
-    try:activate(check)
+    try:activate(unit,check)
     except Exception as exc:
         if check:raise
         print('MeeGo Store disabled:',exc,file=sys.stderr)
-        for path in (shot,deck,rec):
-            if path.is_file() and digest(path)==expected[path]:
-                os.execv('/usr/bin/python3',['python3','-I','-B',str(path),'shell'])
+        for adapter,pkg in [(shot,'screenshot-meego'),(deck,'utdeck-meego'),(rec,'sail-recorder-meego')]:
+            if adapter==deck and unit!='shell':continue
+            path=Path('/opt')/pkg/'launch.py'
+            if path.is_file() and digest(path)==expected[adapter]:
+                os.execv('/usr/bin/python3',['python3','-I','-B',str(path),unit])
     if not check:
-        cmd=str(base/'n9-shell-launch.sh');os.execv(cmd,[cmd])
+        cmd=str(base/f'n9-{unit}-launch.sh');os.execv(cmd,[cmd])
