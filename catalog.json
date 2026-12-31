@@ -1,6 +1,6 @@
 {
-  "revision": 3,
-  "batch": "5t-v5-003",
+  "revision": 4,
+  "batch": "5t-v5-004",
   "packages": [
     {
       "package": "meego-guide",
@@ -10,6 +10,14 @@
       "version": "1.1.0-1+meego5.1",
       "release": "guide-v1.1.0",
       "previous": {"version": "1.0.0-1+meego5.1", "release": "guide-v1.0.0"}
+    },
+    {
+      "package": "meego-store",
+      "name": "MeeGo Store",
+      "category": "系统工具",
+      "description": "浏览签名目录，安装和管理已上架的应用。在我的应用中可单独设置商店下载代理。",
+      "version": "0.2.0-1+meego5.1",
+      "release": "client-v0.2.0"
     },
     {
       "package": "ibaotv-meego",
