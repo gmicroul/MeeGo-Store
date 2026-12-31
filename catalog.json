@@ -1,6 +1,6 @@
 {
-  "revision": 7,
-  "batch": "5t-v5-007",
+  "revision": 9,
+  "batch": "5t-v5-009",
   "packages": [
     {
       "package": "meego-guide",
@@ -15,10 +15,26 @@
       "package": "meego-store",
       "name": "MeeGo Store",
       "category": "系统工具",
-      "description": "商店升级后请重启手机一次。此后装卸应用，桌面图标自动刷新。0.2.0 及更早版本请从 GitHub 手动升级。",
-      "version": "0.3.0-1+meego5.1",
-      "release": "client-v0.3.0",
-      "previous": {"version": "0.2.1-1+meego5.1", "release": "client-v0.2.1"}
+      "description": "支持安装 LINUX DO 和 Notes 剪贴板补丁。请先升级商店并重启手机，再安装新应用。0.2.1 及更早版本请从 GitHub 手动升级。",
+      "version": "0.3.1-1+meego5.1",
+      "release": "client-v0.3.1",
+      "previous": {"version": "0.3.0-1+meego5.1", "release": "client-v0.3.0"}
+    },
+    {
+      "package": "linuxdo-meego",
+      "name": "LINUX DO",
+      "category": "新闻阅读",
+      "description": "免登录阅读公开订阅。福利羊毛、前沿快讯各最多 20 条，支持复制和独立代理。订阅可能延迟。请先升级至 Store 0.3.1 并重启。安装后重新加载桌面生效。",
+      "version": "0.1.0-1+meego5.6",
+      "release": "5t-v5-008"
+    },
+    {
+      "package": "notes-clipboard-meego",
+      "name": "Notes 剪贴板补丁",
+      "category": "系统工具",
+      "description": "为原有 Notes 增加长按选词、双手柄、剪切、复制、粘贴和全选。可独立使用，沿用原图标。请先升级至 Store 0.3.1 并重启。安装后重新加载桌面生效。",
+      "version": "1.0.0-1+meego5.2",
+      "release": "5t-v5-008"
     },
     {
       "package": "ibaotv-meego",

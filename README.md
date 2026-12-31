@@ -4,22 +4,26 @@ OnePlus 5T · MeeGo v5 · ARM64 应用目录
 
 ## 手机客户端
 
-[下载 Store 0.3.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.3.0) · [安装、源码与构建说明](client/) · [Harmattan 界面对照](client/FIDELITY.md)
+[下载 Store 0.3.1](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.3.1) · [安装、源码与构建说明](client/) · [Harmattan 界面对照](client/FIDELITY.md)
 
-Store 0.3.0 可独立安装在适配的 OnePlus 5T MeeGo v5 桌面。已有 0.2.1 可在 **我的应用 → 检查更新 → 更新** 中升级。首次安装或从 0.2.0 及更早版本迁移，请下载并核对 `meego-store_arm64.deb` 后手动安装。安装前确认系统可写。商店本身安装或升级后，请保存工作并重启手机一次。
+Store 0.3.1 可独立安装在适配的 OnePlus 5T MeeGo v5 桌面。已有 0.3.0 可在 **我的应用 → 检查更新 → 更新 → MeeGo Store** 中升级。首次安装或从 0.2.1 及更早版本迁移，请下载并核对 `meego-store_arm64.deb` 后手动安装。安装前确认系统可写。商店本身安装或升级后，请保存工作并重启手机一次。
 
-**0.3.0 启用后，装卸小宝影院、屏幕录制、UTDeck、截图和指南，桌面会自动刷新，无需重启。** 安装完成可直接点“打开”。卸载前请关闭相应任务卡，停止录屏或等待截图完成。商店不会自行重启桌面。
+**0.3.1 新增 [LINUX DO 和 Notes 剪贴板补丁](https://github.com/gmicroul/MeeGo-Store/releases/tag/5t-v5-008)。** 旧版若显示“待上架”，请先升级商店并重启。装卸这两项前关闭对应任务卡，完成后保存工作并重新加载桌面或重启手机。可一起安装后再加载。
+
+装卸小宝影院、屏幕录制、UTDeck、截图和指南时，桌面会自动刷新，无需重启。安装完成可直接点“打开”。卸载前请关闭相应任务卡，停止录屏或等待截图完成。商店不会自行重启桌面。
 
 在商店中打开 **[使用指南](guide/)** 的详情页，即可确认安装、升级或卸载。下载可取消，卸载保留用户数据。**我的应用 → 下载代理** 可选填 HTTP 代理（主机名或 IPv4 地址及端口），默认直连，不更改系统网络设置。
 
 ## 应用目录
 
-**已上架：** [使用指南 1.1.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/guide-v1.1.0)、[商店 0.3.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.3.0) 及下列五个包。商店自身仅接受带恢复包的升级，禁止在应用内卸载自身。
+**已上架：** [使用指南 1.1.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/guide-v1.1.0)、[商店 0.3.1](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.3.1) 及下列七个包。商店自身仅接受带恢复包的升级，禁止在应用内卸载自身。
 
-[五个安装包、第三方许可与源码](https://github.com/gmicroul/MeeGo-Store/releases/tag/5t-v5-005) · 点详情页中的依赖名称可逐个安装。原安装包中的重启说明适用于旧版桌面。
+[阅读器、便签补丁及源码](https://github.com/gmicroul/MeeGo-Store/releases/tag/5t-v5-008) · [其余五个安装包、第三方许可与源码](https://github.com/gmicroul/MeeGo-Store/releases/tag/5t-v5-005) · 点详情页中的依赖名称可逐个安装。
 
 | 应用 | 功能 | 安装包 | 安装后约占 |
 | --- | --- | ---: | ---: |
+| LINUX DO | 免登录阅读，福利羊毛、前沿快讯各最多 20 条，每页 10 条；独立代理 | 51 KiB | 188 KiB |
+| Notes 剪贴板补丁 | 原 Notes 中长按选词、调整选区、剪切、复制、粘贴、全选 | 4.3 KiB | 44 KiB |
 | 小宝影院 | 影片浏览与播放 | 30.13 MiB | 116.5 MiB |
 | 屏幕录制 | 屏幕录制与保存 | 258 KiB | 1.16 MiB |
 | 截图 | 悬浮相机、组合键、状态菜单 | 272 KiB | 1.14 MiB |
@@ -51,7 +55,7 @@ python3 tools/store.py verify
 python3 -m unittest discover -s tests
 ```
 
-五个应用及运行库包默认放在 `~/Downloads/<包名>/<包名>_<版本>_arm64.deb`，Wine 运行库与 UTDeck 放在同一目录，可用 `--source` 指定其他根目录。商店和指南由 `bash client/package` 及 `bash guide/package` 在各自 `dist/` 下构建。每个包旁边须有同名的 `.deb.sha256` 校验文件。验证现有签名目录无需重建安装包。
+七个应用及运行库包默认放在 `~/Downloads/<包名>/<包名>_<版本>_arm64.deb`，Wine 运行库与 UTDeck 放在同一目录，可用 `--source` 指定其他根目录。商店和指南由 `bash client/package` 及 `bash guide/package` 在各自 `dist/` 下构建。每个包旁边须有同名的 `.deb.sha256` 校验文件。验证现有签名目录无需重建安装包。
 
 1. 修改 `catalog.json`。内容变化时递增 `revision`，新一批包使用新的 `batch`。
 2. 维护者执行 `python3 tools/store.py sign`。匹配的私钥保存在仓库以外的 `~/.config/meego-store/signing.pem`，权限 `0600`。请离线备份私钥，勿将它提交或上传。
