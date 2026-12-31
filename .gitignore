@@ -1,0 +1,12 @@
+*.deb
+*.pem
+*.key
+*.tar*
+*.7z
+*.zip
+*.d2s
+*.env
+.env.*
+__pycache__/
+/dist/
+/.venv/
