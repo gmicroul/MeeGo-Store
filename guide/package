@@ -1,0 +1,32 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+export SOURCE_DATE_EPOCH=1798713600
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+for v in 1.0.0 1.1.0;do
+    version=$v-1+meego5.1
+    root=$stage/$v
+    dir=$root/opt/meego-guide
+    mkdir -p "$dir" "$root/DEBIAN" dist
+    page=$dir/Guide${v//./}.qml
+    cp Guide.qml "$page"
+    if [ "$v" = 1.1.0 ];then
+        sed -i 's@// EXTRA_CHAPTERS@, ["设置商店代理", "打开 Store，进入右下角的我的应用，轻点下载代理。填写代理主机和端口，保存后检查更新。代理仅用于商店。\\n\\n要恢复直接连接，选择直连。若网络不可用，仍可以浏览上次验证的目录。"], ["截图和录屏", "如已安装截图应用，解锁后同时短按音量上和电源键即可保存图片。点顶部状态栏还可打开截图和录屏入口。\\n\\n正在录屏时请先停止录制并等待保存，再安装或升级应用。"]@' "$page"
+    fi
+    cat >"$root/DEBIAN/control" <<EOF
+Package: meego-guide
+Version: $version
+Architecture: arm64
+Section: doc
+Priority: optional
+Maintainer: MeeGo 5T local build <local@localhost>
+Installed-Size: 16
+Description: Offline Chinese user guide for MeeGo v5 on OnePlus 5T
+EOF
+    (cd "$root" && md5sum opt/meego-guide/*.qml >DEBIAN/md5sums)
+    chmod -R u=rwX,go=rX "$root"
+    deb=meego-guide_${version}_arm64.deb
+    dpkg-deb --root-owner-group -Zxz -b "$root" "dist/$deb"
+    (cd dist && sha256sum "$deb" >"$deb.sha256")
+done
