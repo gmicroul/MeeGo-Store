@@ -17,7 +17,9 @@ API = 'https://api.github.com/repos/gmicroul/MeeGo-Store/git/'
 TARGET = {'device':'OnePlus 5T','system':'MeeGo v5','architecture':'arm64'}
 LIMIT = 512 * 1024
 DESKTOP = {'ibaotv-meego','sail-recorder-meego','utdeck-meego','screenshot-meego'}
-MANAGED = DESKTOP | {'meego-guide','meego-store','utdeck-wine-5t'}
+EXTENSIONS = {'linuxdo-meego':'LINUX DO', 'notes-clipboard-meego':'Notes'}
+MANAGED = DESKTOP | EXTENSIONS.keys() | {'meego-guide','meego-store','utdeck-wine-5t'}
+EXTENSIONS_ENABLED = True
 RELEASES = 'https://github.com/gmicroul/MeeGo-Store/releases/download/'
 PROXY = ''
 
@@ -85,7 +87,7 @@ def verify(raw, signature):
 
 
 def fetch(path):
-    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.3.0',
+    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.3.1',
                                                        'Cache-Control':'no-cache',
                                                        'Accept':'application/vnd.github+json'})
     with connect(request,6) as r:
@@ -149,6 +151,9 @@ def emit(data, versions, source, warning='', checked=0):
         current = versions.get(name,'')
         row['installed'] = current
         row['available'] = name in MANAGED and p['status']=='available'
+        if name in EXTENSIONS:
+            row['available'] = row['available'] and EXTENSIONS_ENABLED
+            row['extensionTask'] = EXTENSIONS[name]
         row['digest'] = p['sha256']
         row['runtime'] = p.get('runtime') is True
         row['newer'] = bool(current and current!=p['version'] and subprocess.run(
@@ -210,5 +215,8 @@ if __name__=='__main__':
     if os.getuid()!=32011 or os.geteuid()!=32011:
         raise SystemExit('phablet only')
     os.umask(0o077)
+    # A running 0.3.0 desktop still uses its original C++ allowlist after
+    # updating the files on disk. Hide unsupported actions until reload.
+    EXTENSIONS_ENABLED = sys.argv[3:] == ['extensions']
     PROXY=proxy_address(sys.argv[2]) if len(sys.argv)>2 else ''
     run(sys.argv[1]=='refresh')

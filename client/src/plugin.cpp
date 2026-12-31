@@ -154,7 +154,8 @@ public:
     }
     Q_INVOKABLE void transact(QString action,QString name,int revision,QString digest,QString installed){
         static const QStringList allowed={"meego-guide","meego-store","ibaotv-meego","sail-recorder-meego",
-                                           "screenshot-meego","utdeck-meego","utdeck-wine-5t"};
+                                           "screenshot-meego","utdeck-meego","utdeck-wine-5t",
+                                           "linuxdo-meego","notes-clipboard-meego"};
         if(active || running || !allowed.contains(name))return;
         if(action!="install" && action!="upgrade" && action!="remove")return;
         if(!QRegularExpression("^[a-f0-9]{64}$").match(digest).hasMatch() ||
@@ -170,7 +171,7 @@ public:
         if(running || active)return;
         running=true;emit changed();timeout.start(27000);
         task.start("/usr/bin/setpriv",{"--reuid=phablet","--regid=phablet","--groups=3003","--no-new-privs",
-            "/usr/bin/python3","-I","-B","/opt/meego-store/catalog.py",force?"refresh":"open",address});
+            "/usr/bin/python3","-I","-B","/opt/meego-store/catalog.py",force?"refresh":"open",address,"extensions"});
     }
 signals:
     void desktopChanged();

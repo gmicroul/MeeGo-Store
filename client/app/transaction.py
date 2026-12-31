@@ -247,6 +247,7 @@ def run(action,name,revision,digest,installed,proxy):
         apply(action,p,old,path,backup)
     text={'install':'安装完成。','upgrade':'升级完成。','remove':'已卸载，用户数据保留。'}[action]
     if name=='meego-store':text+='请保存工作并重启手机以启用新版商店。'
+    if name in catalog.EXTENSIONS:text+='请保存工作并重新加载桌面，或重启手机使更改生效。'
     report(text,done=True)
 
 

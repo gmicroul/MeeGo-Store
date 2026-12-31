@@ -41,6 +41,16 @@ class ReaderTests(unittest.TestCase):
         self.assertTrue(result['warning'])
         self.assertEqual(result['source'],'bundled')
 
+    def test_extensions_require_new_desktop(self):
+        for enabled in (False,True):
+            with patch.object(catalog,'EXTENSIONS_ENABLED',enabled):
+                rows = {a['package']:a for a in self.read()[-1]['rows']}
+            for name, task in [('linuxdo-meego','LINUX DO'),('notes-clipboard-meego','Notes')]:
+                self.assertEqual(rows[name]['available'],enabled)
+                self.assertEqual(rows[name]['extensionTask'],task)
+                self.assertEqual(rows[name]['missing'],[])
+            self.assertTrue(rows['meego-store']['available'])
+
     def test_no_cache_replacement_on_invalid_signature(self):
         self.read()
         self.remote.return_value = (self.index+b' ',self.sig)

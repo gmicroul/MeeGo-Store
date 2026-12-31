@@ -24,7 +24,7 @@ EOF
 done
 cat >"$stage/DEBIAN/control" <<EOF
 Package: meego-store
-Version: 0.3.0-1+meego5.1
+Version: 0.3.1-1+meego5.1
 Section: utils
 Priority: optional
 Architecture: arm64
@@ -47,7 +47,7 @@ find "$stage" -type d -exec chmod 755 {} +
 chmod 755 "$stage"/DEBIAN/post*
 chmod -R go-w "$stage"
 (cd "$stage" && find opt usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum >DEBIAN/md5sums)
-deb=meego-store_0.3.0-1+meego5.1_arm64.deb
+deb=meego-store_0.3.1-1+meego5.1_arm64.deb
 dpkg-deb --root-owner-group -Zxz -b "$stage" "dist/$deb"
 cd dist
 sha256sum "$deb" > "$deb.sha256"

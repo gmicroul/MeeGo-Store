@@ -5,8 +5,8 @@
     "system": "MeeGo v5",
     "architecture": "arm64"
   },
-  "revision": 6,
-  "batch": "5t-v5-006",
+  "revision": 8,
+  "batch": "5t-v5-008",
   "packages": [
     {
       "package": "meego-guide",
@@ -35,24 +35,50 @@
       "package": "meego-store",
       "name": "MeeGo Store",
       "category": "系统工具",
-      "description": "浏览签名目录，安装和管理已上架的应用。在我的应用中可单独设置商店下载代理。",
-      "version": "0.2.1-1+meego5.1",
-      "release": "client-v0.2.1",
+      "description": "商店升级后请重启手机一次。此后装卸应用，桌面图标自动刷新。0.2.0 及更早版本请从 GitHub 手动升级。",
+      "version": "0.3.0-1+meego5.1",
+      "release": "client-v0.3.0",
       "previous": {
         "package": "meego-store",
-        "version": "0.2.0-1+meego5.1",
-        "release": "client-v0.2.0",
+        "version": "0.2.1-1+meego5.1",
+        "release": "client-v0.2.1",
         "status": "available",
-        "bytes": 62668,
-        "installedBytes": 217088,
+        "bytes": 64800,
+        "installedBytes": 233472,
         "depends": "python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt",
-        "sha256": "b34712bc1a32c8f087faafb997eb496a61602af0ba3d6bd5de64572b26a9a4b7"
+        "sha256": "90e87870c0a974ff75dcb641641c36faac456d4f44f85b30701570abd435d1e2"
       },
       "status": "available",
-      "bytes": 64800,
-      "installedBytes": 233472,
+      "bytes": 347548,
+      "installedBytes": 1724416,
       "depends": "python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt",
-      "sha256": "90e87870c0a974ff75dcb641641c36faac456d4f44f85b30701570abd435d1e2"
+      "sha256": "3e20e482f26f998dc047a6505ca50405af59df5547c80e8ff002c09aa48d7ed2"
+    },
+    {
+      "package": "linuxdo-meego",
+      "name": "LINUX DO",
+      "category": "新闻阅读",
+      "description": "免登录阅读公开订阅。福利羊毛、前沿快讯各最多 20 条，支持复制和独立代理。订阅可能延迟。请先升级至 Store 0.3.1 并重启。安装后重新加载桌面生效。",
+      "version": "0.1.0-1+meego5.6",
+      "release": "5t-v5-008",
+      "status": "available",
+      "bytes": 52412,
+      "installedBytes": 192512,
+      "depends": "meego-store (>= 0.3.0), python3 (>= 3.11), ca-certificates, util-linux, systemd",
+      "sha256": "401eaf65bac58f5eb0e926d0a0d156d23d3de2963bd91cdb6f0f06a9b8a3c43b"
+    },
+    {
+      "package": "notes-clipboard-meego",
+      "name": "Notes 剪贴板补丁",
+      "category": "系统工具",
+      "description": "为原有 Notes 增加长按选词、双手柄、剪切、复制、粘贴和全选。可独立使用，沿用原图标。请先升级至 Store 0.3.1 并重启。安装后重新加载桌面生效。",
+      "version": "1.0.0-1+meego5.2",
+      "release": "5t-v5-008",
+      "status": "available",
+      "bytes": 4384,
+      "installedBytes": 45056,
+      "depends": "python3 (>= 3.8), systemd (>= 247)",
+      "sha256": "aab1d1e8ddd5d521a0922899fc86ab833329343c4a7def0b9687d045f7d728f4"
     },
     {
       "package": "ibaotv-meego",

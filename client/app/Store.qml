@@ -57,6 +57,8 @@ Rectangle {
         if(["screenshot-meego","sail-recorder-meego","ibaotv-meego","utdeck-meego"].includes(pkg) && !all.some(a=>a.package===pkg && a.installed))pkg="utdeck-wine-5t"
         switch(pkg){
         case "meego-guide":return "file:///home/phablet/n9-shell/icons/meego/icon-l-user-guide.png"
+        case "notes-clipboard-meego":return "file:///home/phablet/n9-shell/icons/meego/icon-l-notes.png"
+        case "linuxdo-meego":return all.some(a=>a.package===pkg && a.installed) ? "file:///opt/linuxdo-meego/icon.png" : "file:///home/phablet/n9-shell/icons/meego/icon-l-package-manager-main-view.png"
         case "screenshot-meego":return "file:///opt/screenshot-meego/ui/shot.png"
         case "sail-recorder-meego":return "file:///opt/sail-recorder-meego/ui/sail-recorder.png"
         case "ibaotv-meego":return "file:///opt/ibaotv-native/ibaotv-native-256.png"
@@ -230,7 +232,8 @@ Rectangle {
         readonly property var app:page.details || ({package:"",name:"",category:"",version:"",bytes:0,installedBytes:0,description:"",requirements:[],missing:[],blockedBy:[]})
         readonly property bool capturing:(app.package==="screenshot-meego" && !!ShotControl.state.busy) ||
             (app.package==="sail-recorder-meego" && ["starting","recording","stopping"].includes(RecorderControl.state.phase))
-        readonly property bool inUse:capturing || (!!app.desktop && page.openTasks.includes(page.shortcut(app.package)))
+        readonly property bool inUse:capturing || (!!app.desktop && page.openTasks.includes(page.shortcut(app.package))) ||
+                                     (!!app.extensionTask && page.openTasks.includes(app.extensionTask))
         readonly property bool removable:!!app.available && !!app.installed && app.package!=="meego-store"
         Column{
             id:card;width:parent.width
@@ -255,7 +258,7 @@ Rectangle {
             Item{visible:!!detail.app.newer;width:1;height:10*page.u}
             Button{visible:detail.removable && !detail.inUse && !detail.app.blockedBy.length;blue:false;label:"卸载";onClicked:page.ask("remove")}
             Info{visible:detail.removable && !!detail.app.blockedBy.length;text:"暂不能卸载，以下应用依赖此包："+detail.app.blockedBy.join("、")}
-            Info{visible:detail.inUse;text:detail.capturing?"请先等待截图完成或停止录屏。":"请先关闭此应用的任务卡，再升级或卸载。"}
+            Info{visible:detail.inUse;text:detail.capturing?"请先等待截图完成或停止录屏。":detail.app.extensionTask?"请先关闭「"+detail.app.extensionTask+"」任务卡。":"请先关闭此应用的任务卡，再升级或卸载。"}
             Info{visible:detail.app.package==="meego-store" && !!detail.app.newer;text:"商店自身升级后，请保存工作并重启手机。"}
             Item{height:18*page.u;width:1}
             Info{text:detail.app.description;color:"#292929";font.pixelSize:23*page.u}
@@ -313,7 +316,7 @@ Rectangle {
                 readonly property var op:Catalog.operation
                 readonly property string verb:page.pending?({install:"安装",upgrade:"升级",remove:"卸载"})[page.pending.action]:""
                 Info{
-                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes))+(page.pending.app.package==="meego-store"?"\n完成后请重启手机。":""):
+                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes))+(page.pending.app.package==="meego-store"?"\n完成后请重启手机。":page.pending.app.extensionTask?"\n完成后请重新加载桌面或重启手机。":""):
                         (prompt.op.message||"正在准备…")+(Catalog.working && prompt.op.progress>=0?"  "+prompt.op.progress+"%":"")
                     color:"#222";font.pixelSize:24*page.u;horizontalAlignment:Text.AlignHCenter
                 }

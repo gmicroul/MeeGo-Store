@@ -79,6 +79,18 @@ class TransactionTests(unittest.TestCase):
         with self.assertRaises(tx.Refused):
             tx.check_dependencies('install','utdeck-meego',apps,{'sail-recorder-meego':'1'})
 
+    def test_extension_packages(self):
+        data=tx.catalog.verify((tx.APP/'index.json').read_bytes(),(tx.APP/'index.json.sig').read_bytes())
+        apps={p['package']:p for p in data['packages']}
+        plugin=(tx.APP.parent/'src/plugin.cpp').read_text()
+        for name in ('linuxdo-meego','notes-clipboard-meego'):
+            app=apps[name]
+            self.assertIn('"'+name+'"',plugin)
+            self.assertTrue(tx.catalog.asset_url(app).endswith('/'+name+'_arm64.deb'))
+            tx.plan('install',name,'',app['version'])
+            tx.plan('remove',name,app['version'],app['version'])
+            tx.check_dependencies('remove',name,apps,{n:p['version'] for n,p in apps.items()})
+
     def test_digest_before_dpkg(self):
         deb=self.root/'guide.deb';deb.write_bytes(b'bad')
         with patch.object(tx,'output') as run,self.assertRaises(tx.Refused):
