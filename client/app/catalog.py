@@ -16,7 +16,8 @@ CACHE = Path.home()/'.cache/meego-store/verified'
 API = 'https://api.github.com/repos/gmicroul/MeeGo-Store/git/'
 TARGET = {'device':'OnePlus 5T','system':'MeeGo v5','architecture':'arm64'}
 LIMIT = 512 * 1024
-MANAGED = {'meego-guide','meego-store'}
+DESKTOP = {'ibaotv-meego','sail-recorder-meego','utdeck-meego','screenshot-meego'}
+MANAGED = DESKTOP | {'meego-guide','meego-store','utdeck-wine-5t'}
 RELEASES = 'https://github.com/gmicroul/MeeGo-Store/releases/download/'
 PROXY = ''
 
@@ -84,7 +85,7 @@ def verify(raw, signature):
 
 
 def fetch(path):
-    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.2',
+    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.2.1',
                                                        'Cache-Control':'no-cache',
                                                        'Accept':'application/vnd.github+json'})
     with connect(request,6) as r:
@@ -117,6 +118,29 @@ def installed():
             if a=='arm64' and s=='installed'}
 
 
+def dependencies(p):
+    return [(n,v) for n,v in re.findall(r'([a-z0-9.+-]+) \(= ([^)]*)\)',p['depends']) if n in MANAGED]
+
+
+def requirements(apps,versions,name):
+    # List each missing dependency once, with prerequisites first. Never
+    # schedule other packages implicitly when the user confirms one package.
+    result=[]
+    def visit(pkg,stack):
+        check(pkg not in stack)
+        for dep,version in dependencies(apps[pkg]):
+            check(apps[dep]['version']==version)
+            if versions.get(dep)==version or dep in result:continue
+            visit(dep,stack|{pkg})
+            result.append(dep)
+    visit(name,set())
+    return result
+
+
+def dependents(apps,versions,name):
+    return [pkg for pkg,p in apps.items() if pkg in versions and name in dict(dependencies(p))]
+
+
 def emit(data, versions, source, warning='', checked=0):
     apps = {p['package']:p for p in data['packages']}
     rows=[]
@@ -129,8 +153,12 @@ def emit(data, versions, source, warning='', checked=0):
         row['runtime'] = p.get('runtime') is True
         row['newer'] = bool(current and current!=p['version'] and subprocess.run(
             ['/usr/bin/dpkg','--compare-versions',current,'lt',p['version']],timeout=2).returncode==0)
-        direct = [n for n in re.findall(r'([a-z0-9.+-]+) \(= [^)]*\)',p['depends']) if n in apps]
+        direct = [n for n,v in dependencies(p)]
         row['requirements'] = [apps[n]['name'] for n in direct]
+        missing=requirements(apps,versions,name)
+        row['missing']=[{'name':apps[n]['name'],'package':n,'bytes':apps[n]['bytes']} for n in missing]
+        row['blockedBy']=[apps[n]['name'] for n in dependents(apps,versions,name)]
+        row['desktop']=name in DESKTOP
         row['requiresWine'] = 'utdeck-meego' in direct and 'utdeck-wine-5t (' in apps['utdeck-meego']['depends']
         rows.append(row)
     print(json.dumps(dict(rows=rows,source=source,warning=warning,checked=checked,revision=data['revision']),

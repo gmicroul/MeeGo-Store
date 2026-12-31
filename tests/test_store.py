@@ -10,11 +10,11 @@ from tools import store
 
 
 class CatalogTests(unittest.TestCase):
-    def test_preview(self):
+    def test_catalog(self):
         data = store.verify()
         self.assertTrue(data['packages'])
         for row in data['packages']:
-            if row['package'] in ('meego-guide','meego-store'):
+            if row['package'] in store.SUPPORTED:
                 self.assertEqual(row['status'],'available')
                 self.assertIn('release',row)
             else:

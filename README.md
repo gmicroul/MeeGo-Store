@@ -4,17 +4,17 @@ OnePlus 5T · MeeGo v5 · ARM64 应用目录
 
 ## 手机客户端
 
-[下载 Store 0.2.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.2.0) · [安装、源码与构建说明](client/) · [Harmattan 界面对照](client/FIDELITY.md)
+[下载 Store 0.2.1](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.2.1) · [安装、源码与构建说明](client/) · [Harmattan 界面对照](client/FIDELITY.md)
 
-Store 0.2 可独立安装在适配的 OnePlus 5T MeeGo v5 桌面。首次安装或从 0.1 迁移，请先下载并核对 `meego-store_arm64.deb`。商店通过 GitHub 匿名读取签名目录，支持分类、搜索、离线浏览、打开已安装应用和检查更新。
+Store 0.2.1 可独立安装在适配的 OnePlus 5T MeeGo v5 桌面。首次安装或从 0.1 迁移，请先下载并核对 `meego-store_arm64.deb`。已有 0.2.0 可在 **我的应用 → 检查更新 → 更新** 中升级。**安装前确认系统可写；保存工作并重启手机后，应用页才会显示蓝色 Store 购物袋或启用新版本。**
 
 在商店中打开 **[使用指南](guide/)** 的详情页，即可确认安装、升级或卸载。下载可取消，卸载保留用户数据。**我的应用 → 下载代理** 可选填 HTTP 代理（主机名或 IPv4 地址及端口），默认直连，不更改系统网络设置。
 
 ## 应用目录
 
-**已上架：** [使用指南 1.1.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/guide-v1.1.0) 和 [商店 0.2.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.2.0)。商店自身仅接受带恢复包的后续升级，禁止在应用内卸载自身。
+**已上架：** [使用指南 1.1.0](https://github.com/gmicroul/MeeGo-Store/releases/tag/guide-v1.1.0)、[商店 0.2.1](https://github.com/gmicroul/MeeGo-Store/releases/tag/client-v0.2.1) 及下列五个包。商店自身仅接受带恢复包的升级，禁止在应用内卸载自身。
 
-**以下五个包仍待上架。** 可查看版本、体积和依赖，安装包仅在维护者可见的草稿中。它们的精确版本依赖仍然有效。
+[五个安装包、第三方许可与源码](https://github.com/gmicroul/MeeGo-Store/releases/tag/5t-v5-005) · 商店内安装和卸载需要 0.2.1 或更新版本。点详情页中的依赖名称可逐个安装。桌面扩展安装或卸载后请重启手机。
 
 | 应用 | 功能 | 安装包 | 安装后约占 |
 | --- | --- | ---: | ---: |
@@ -24,7 +24,7 @@ Store 0.2 可独立安装在适配的 OnePlus 5T MeeGo v5 桌面。首次安装�
 | UTDeck | 部分 32 位 Windows 窗口游戏 | 50 KiB | 224 KiB |
 | UTDeck Wine 运行库 | 游戏运行环境 | 122.6 MiB | 1003.5 MiB |
 
-表格按单个包统计。当前版本的“截图”依赖小宝影院、屏幕录制和 UTDeck 的桌面集成，UTDeck 又依赖录屏和 Wine。从空白 v5 系统安装时需计入这些依赖。商店不提供游戏本体和用户数据。
+表格按单个包统计。影院和录屏可以单独安装。全套安装顺序示例：**小宝影院 → 屏幕录制 → UTDeck Wine 运行库 → UTDeck → 截图**。Wine 位于“分类 → 运行库”。截图依赖前三个桌面应用，UTDeck 依赖录屏和 Wine；卸载时先移除依赖它们的应用。商店不提供游戏本体和用户数据。
 
 ## 读取目录
 
@@ -49,11 +49,11 @@ python3 tools/store.py verify
 python3 -m unittest discover -s tests
 ```
 
-五个待审包默认放在 `~/Downloads/<包名>/<包名>_<版本>_arm64.deb`，Wine 运行库与 UTDeck 放在同一目录，可用 `--source` 指定其他根目录。商店和指南由 `bash client/package` 及 `bash guide/package` 在各自 `dist/` 下构建。每个包旁边须有同名的 `.deb.sha256` 校验文件。验证现有签名目录无需重建安装包。
+五个应用及运行库包默认放在 `~/Downloads/<包名>/<包名>_<版本>_arm64.deb`，Wine 运行库与 UTDeck 放在同一目录，可用 `--source` 指定其他根目录。商店和指南由 `bash client/package` 及 `bash guide/package` 在各自 `dist/` 下构建。每个包旁边须有同名的 `.deb.sha256` 校验文件。验证现有签名目录无需重建安装包。
 
 1. 修改 `catalog.json`。内容变化时递增 `revision`，新一批包使用新的 `batch`。
 2. 维护者执行 `python3 tools/store.py sign`。匹配的私钥保存在仓库以外的 `~/.config/meego-store/signing.pem`，权限 `0600`。请离线备份私钥，勿将它提交或上传。
-3. `python3 tools/store.py stage --out dist` 在全新目录生成草稿附件，只包含待上架包、完整签名目录和校验清单。运行 `cd dist` 后用 `sha256sum -c SHA256SUMS` 复核。
+3. 如有待上架包，`python3 tools/store.py stage --out dist` 在全新目录生成草稿附件，只包含待上架包、完整签名目录和校验清单。运行 `cd dist` 后用 `sha256sum -c SHA256SUMS` 复核。
 4. 审核变更，提交目录、签名和工具，推送到 `main`。回到仓库根目录运行 `python3 tools/store.py draft`。它检查远端提交与本地包，创建或续传同一提交的草稿，逐项比对 GitHub 上的大小和摘要，遇到不匹配即停止。
 
 脚本不会发布草稿。公开安装包前须逐项确认分发权、许可证、对应源码和依赖，核对公开附件后另行签发可下载目录。仅在网页上发布 Release 不会改变 `pending` 状态。

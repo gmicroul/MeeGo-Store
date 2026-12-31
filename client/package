@@ -20,7 +20,7 @@ ExecStart=/usr/bin/python3 -I -B /opt/meego-store/launch.py
 EOF
 cat >"$stage/DEBIAN/control" <<EOF
 Package: meego-store
-Version: 0.2.0-1+meego5.1
+Version: 0.2.1-1+meego5.1
 Section: utils
 Priority: optional
 Architecture: arm64
@@ -33,14 +33,17 @@ EOF
 cat >"$stage/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
 set -eu
-if [ "$1" = configure ] && [ -d /run/systemd/system ];then systemctl daemon-reload;fi
+if [ "$1" = configure ] && [ -d /run/systemd/system ];then
+    systemctl daemon-reload
+    echo 'MeeGo Store：请保存工作并重启手机，应用页才会显示新的 Store 图标或版本。'
+fi
 EOF
-sed 's/= configure/= remove/' "$stage/DEBIAN/postinst" >"$stage/DEBIAN/postrm"
+sed -e 's/= configure/= remove/' -e 's/应用页才会显示新的 Store 图标或版本/以刷新桌面/' "$stage/DEBIAN/postinst" >"$stage/DEBIAN/postrm"
 find "$stage" -type d -exec chmod 755 {} +
 chmod 755 "$stage"/DEBIAN/post*
 chmod -R go-w "$stage"
 (cd "$stage" && find opt usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum >DEBIAN/md5sums)
-deb=meego-store_0.2.0-1+meego5.1_arm64.deb
+deb=meego-store_0.2.1-1+meego5.1_arm64.deb
 dpkg-deb --root-owner-group -Zxz -b "$stage" "dist/$deb"
 cd dist
 sha256sum "$deb" > "$deb.sha256"

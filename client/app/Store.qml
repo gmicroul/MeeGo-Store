@@ -23,6 +23,12 @@ Rectangle {
     property string error: ""
     property var pending: null
     property bool receipt: false
+    property var openTasks: []
+    property var entries: []
+    property var ancestors: []
+    function select(pkg){
+        typing=false;selected=pkg;detail.contentY=0
+    }
     function ask(action){
         pending={action:action,app:details,revision:dataSet.revision}
     }
@@ -60,13 +66,14 @@ Rectangle {
     function size(n){return n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB"}
     function status(a){return a.newer?(a.available?"可升级":"新版本待上架"):a.installed?"已安装":a.available?"可安装":"待上架"}
     function showTab(i){
-        typing=false;proxyPage=false;selected="";group="";tab=i;list.contentY=0
+        typing=false;proxyPage=false;ancestors=[];selected="";group="";tab=i;list.contentY=0
         if(i===2){typing=true;search.forceActiveFocus()}
         if(i===3)Catalog.refresh(false)
     }
     function back(){
         if(typing)typing=false
         else if(proxyPage)proxyPage=false
+        else if(ancestors.length){select(ancestors[ancestors.length-1]);ancestors=ancestors.slice(0,-1)}
         else if(selected)selected=""
         else if(group)group=""
         else if(tab===0)home()
@@ -180,7 +187,7 @@ Rectangle {
                     Label{anchors.right:parent.right;anchors.rightMargin:39*page.u;height:parent.height;font.pixelSize:17*page.u;color:"#60676a";text:page.status(cell.modelData)}
                     Label{anchors.right:parent.right;anchors.rightMargin:15*page.u;height:parent.height;font.pixelSize:35*page.u;text:"›"}
                     Rule{x:8*page.u;width:parent.width-2*x;anchors.bottom:parent.bottom}
-                    MouseArea{id:hit;anchors.fill:parent;onClicked:{page.typing=false;page.selected=cell.modelData.package;detail.contentY=0}}
+                    MouseArea{id:hit;anchors.fill:parent;onClicked:page.select(cell.modelData.package)}
                 }
             }
             Info{
@@ -218,7 +225,9 @@ Rectangle {
     }
     Flickable{
         id:detail;anchors.fill:list;clip:true;visible:!!page.details;contentHeight:card.height+36*page.u
-        readonly property var app:page.details || ({package:"",name:"",category:"",version:"",bytes:0,installedBytes:0,description:"",requirements:[]})
+        readonly property var app:page.details || ({package:"",name:"",category:"",version:"",bytes:0,installedBytes:0,description:"",requirements:[],missing:[],blockedBy:[]})
+        readonly property bool inUse:!!app.desktop && page.openTasks.includes(page.shortcut(app.package))
+        readonly property bool removable:!!app.available && !!app.installed && app.package!=="meego-store"
         Column{
             id:card;width:parent.width
             Item{
@@ -227,11 +236,23 @@ Rectangle {
                 Label{x:137*page.u;y:36*page.u;text:detail.app.category;font.bold:true}
                 Label{x:137*page.u;y:80*page.u;text:page.status(detail.app);color:"#555";font.pixelSize:20*page.u}
             }
-            Button{visible:!!detail.app.installed && !!page.shortcut(detail.app.package);label:"打开";onClicked:page.launch(page.shortcut(detail.app.package))}
+            Button{visible:!!detail.app.installed && page.entries.includes(page.shortcut(detail.app.package));label:"打开";onClicked:page.launch(page.shortcut(detail.app.package))}
             Item{visible:!!detail.app.available && !!detail.app.installed;width:1;height:10*page.u}
-            Button{visible:!!detail.app.available && (!detail.app.installed || !!detail.app.newer);label:detail.app.installed?"升级":"安装";onClicked:page.ask(detail.app.installed?"upgrade":"install")}
+            Info{visible:!!detail.app.missing.length;text:"请按顺序安装以下依赖，点名称查看："}
+            Repeater{
+                model:detail.app.missing
+                delegate:Line{
+                    required property var modelData
+                    label:modelData.name;value:page.size(modelData.bytes)
+                    onClicked:{page.ancestors=page.ancestors.concat([page.selected]);page.select(modelData.package)}
+                }
+            }
+            Button{visible:!!detail.app.available && !detail.app.missing.length && !detail.inUse && (!detail.app.installed || !!detail.app.newer);label:detail.app.installed?"升级":"安装";onClicked:page.ask(detail.app.installed?"upgrade":"install")}
             Item{visible:!!detail.app.newer;width:1;height:10*page.u}
-            Button{visible:!!detail.app.available && !!detail.app.installed && detail.app.package==="meego-guide";blue:false;label:"卸载";onClicked:page.ask("remove")}
+            Button{visible:detail.removable && !detail.inUse && !detail.app.blockedBy.length;blue:false;label:"卸载";onClicked:page.ask("remove")}
+            Info{visible:detail.removable && !!detail.app.blockedBy.length;text:"暂不能卸载，以下应用依赖此包："+detail.app.blockedBy.join("、")}
+            Info{visible:detail.inUse;text:"请先关闭此应用的任务卡，再升级或卸载。"}
+            Info{visible:!!detail.app.desktop;text:"安装、升级或卸载后请重启手机，桌面图标才会刷新。"}
             Item{height:18*page.u;width:1}
             Info{text:detail.app.description;color:"#292929";font.pixelSize:23*page.u}
             Rule{}
@@ -288,12 +309,12 @@ Rectangle {
                 readonly property var op:Catalog.operation
                 readonly property string verb:page.pending?({install:"安装",upgrade:"升级",remove:"卸载"})[page.pending.action]:""
                 Info{
-                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes)):
+                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes))+(page.pending.app.desktop?"\n完成后请重启手机。":""):
                         (prompt.op.message||"正在准备…")+(Catalog.working && prompt.op.progress>=0?"  "+prompt.op.progress+"%":"")
                     color:"#222";font.pixelSize:24*page.u;horizontalAlignment:Text.AlignHCenter
                 }
                 Button{visible:!!page.pending;label:Catalog.busy?"正在检查…":"确认"+prompt.verb;onClicked:{
-                    if(Catalog.busy)return
+                    if(Catalog.busy || detail.inUse){if(detail.inUse)page.pending=null;return}
                     let p=page.pending
                     page.pending=null;page.receipt=true
                     Catalog.transact(p.action,p.app.package,p.revision,p.app.digest,p.app.installed)

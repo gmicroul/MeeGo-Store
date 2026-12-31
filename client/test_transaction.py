@@ -22,10 +22,25 @@ class TransactionTests(unittest.TestCase):
         self.assertEqual(tx.catalog.proxy_address('proxy.example:8000'),'http://proxy.example:8000')
         self.assertEqual(tx.catalog.proxy_address(''),'')
 
+    def test_read_only_before_setup(self):
+        with patch.object(tx.os,'statvfs') as stat:
+            stat.return_value.f_flag=tx.os.ST_RDONLY
+            with self.assertRaisesRegex(tx.Refused,'只读'):tx.writable()
+            stat.return_value.f_flag=0
+            tx.writable()
+
+    def test_shared_storage(self):
+        from types import SimpleNamespace
+        for values in ((10000,1),(1,10000),(10000,10000)):
+            with patch.object(tx.shutil,'disk_usage',side_effect=[SimpleNamespace(free=n*1024**2) for n in values]):
+                if min(values)<128:
+                    with self.assertRaisesRegex(tx.Refused,'空间不足'):tx.check_space(1024)
+                else:tx.check_space(1024)
+
     def test_origin(self):
         p=dict(package='meego-guide',status='available',release='guide-v1.0.0')
         self.assertTrue(tx.catalog.asset_url(p).endswith('/guide-v1.0.0/meego-guide_arm64.deb'))
-        for fields in (dict(package='utdeck-meego'),dict(release='../v1'),dict(status='pending')):
+        for fields in (dict(package='unlisted-meego'),dict(release='../v1'),dict(status='pending')):
             with self.assertRaises(ValueError):tx.catalog.asset_url(p|fields)
         for url in ('http://github.com/','https://github.com.example/','https://example.org/'):
             with self.assertRaises(ValueError):tx.catalog.GithubOnly().redirect_request(None,None,302,'',{},url)
@@ -35,8 +50,34 @@ class TransactionTests(unittest.TestCase):
         tx.plan('install','meego-guide','','1.0')
         tx.plan('remove','meego-guide','1.0','1.1')
         for args in [('upgrade','meego-guide','2','1'),('remove','meego-store','1','2'),
-                     ('remove','screenshot-meego','1','2'),('install','meego-guide','1','1')]:
+                     ('remove','systemd','1','2'),('install','meego-guide','1','1')]:
             with self.assertRaises(tx.Refused):tx.plan(*args)
+
+    def test_desktop_dependencies(self):
+        data=tx.catalog.verify((tx.APP/'index.json').read_bytes(),(tx.APP/'index.json.sig').read_bytes())
+        apps={p['package']:p for p in data['packages']}
+        installed={}
+        order=tx.catalog.requirements(apps,installed,'screenshot-meego')+['screenshot-meego']
+        self.assertEqual(set(order),tx.catalog.DESKTOP|{'utdeck-wine-5t'})
+        self.assertEqual(len(order),5)
+        for name in order:
+            p=apps[name]
+            self.assertTrue(tx.catalog.asset_url(p).startswith(tx.catalog.RELEASES))
+            self.assertLessEqual(p['bytes'],tx.LIMIT)
+            tx.plan('install',name,'',p['version'])
+            tx.check_dependencies('install',name,apps,installed)
+            installed[name]=p['version']
+        for name in order[:-1]:
+            with self.assertRaises(tx.Refused):tx.check_dependencies('remove',name,apps,installed)
+        for name in reversed(order):
+            tx.check_dependencies('remove',name,apps,installed)
+            del installed[name]
+
+    def test_exact_versions(self):
+        apps={'sail-recorder-meego':dict(version='2',depends='',name='录屏'),
+              'utdeck-meego':dict(version='1',depends='sail-recorder-meego (= 2)',name='UTDeck')}
+        with self.assertRaises(tx.Refused):
+            tx.check_dependencies('install','utdeck-meego',apps,{'sail-recorder-meego':'1'})
 
     def test_digest_before_dpkg(self):
         deb=self.root/'guide.deb';deb.write_bytes(b'bad')

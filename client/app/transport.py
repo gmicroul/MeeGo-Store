@@ -19,7 +19,7 @@ def transfer(args):
         return
     package,release,size=args[1:]
     url=catalog.asset_url(dict(package=package,release=release,status='available'))
-    with catalog.connect(url,12) as response:
+    with catalog.connect(url,30) as response:
         if response.status!=200: raise ValueError('http')
         left=int(size)
         while left:

@@ -103,7 +103,9 @@ public:
         QFile flag("/run/meego-store.cancel");flag.open(QIODevice::WriteOnly|QIODevice::NewOnly);
     }
     Q_INVOKABLE void transact(QString action,QString name,int revision,QString digest,QString installed){
-        if(active || running || (name!="meego-guide" && name!="meego-store"))return;
+        static const QStringList allowed={"meego-guide","meego-store","ibaotv-meego","sail-recorder-meego",
+                                           "screenshot-meego","utdeck-meego","utdeck-wine-5t"};
+        if(active || running || !allowed.contains(name))return;
         if(action!="install" && action!="upgrade" && action!="remove")return;
         if(!QRegularExpression("^[a-f0-9]{64}$").match(digest).hasMatch() ||
            !QRegularExpression("^[a-zA-Z0-9.+:~-]{0,100}$").match(installed).hasMatch())return;

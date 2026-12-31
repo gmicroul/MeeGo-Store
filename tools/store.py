@@ -13,6 +13,8 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = 'gmicroul/MeeGo-Store'
 API = 'repos/' + REPO
 TARGET = {'device': 'OnePlus 5T', 'system': 'MeeGo v5', 'architecture': 'arm64'}
+SUPPORTED = {'meego-store','meego-guide','ibaotv-meego','sail-recorder-meego',
+             'screenshot-meego','utdeck-meego','utdeck-wine-5t'}
 INDEX = ROOT / 'index.json'
 SIG = ROOT / 'index.json.sig'
 PUB = ROOT / 'store.pub'
@@ -43,7 +45,7 @@ def manifest():
         require(re.fullmatch(r'[0-9][a-zA-Z0-9.+~-]+', app['version']), name)
         require(set(app) <= {'package','name','description','version','runtime','category','release','previous'}, name)
         if 'release' in app:
-            require(name in ('meego-store','meego-guide'),name)
+            require(name in SUPPORTED,name)
             require(re.fullmatch(r'[a-z0-9][a-zA-Z0-9.-]{0,63}',app['release']),name)
         if 'previous' in app:
             prev=app['previous']
@@ -145,6 +147,7 @@ def sign(src, key):
 
 def stage(src, target):
     data = verify()
+    require(any(p['status']=='pending' for p in data['packages']), 'no pending packages')
     require(encode(build(src)) == INDEX.read_bytes(), 'metadata or package changed')
     target.mkdir(parents=True, exist_ok=False)
     for row in data['packages']:

@@ -1,6 +1,6 @@
 {
-  "revision": 4,
-  "batch": "5t-v5-004",
+  "revision": 5,
+  "batch": "5t-v5-005",
   "packages": [
     {
       "package": "meego-guide",
@@ -24,28 +24,32 @@
       "name": "小宝影院",
       "category": "影音娱乐",
       "description": "浏览影片列表、搜索片名，支持横屏播放。",
-      "version": "0.2.2-1+meego5.3"
+      "version": "0.2.2-1+meego5.3",
+      "release": "5t-v5-005"
     },
     {
       "package": "sail-recorder-meego",
       "name": "屏幕录制",
       "category": "系统工具",
       "description": "从桌面或状态菜单录制屏幕，保存为 MP4 视频。",
-      "version": "1.0-1+meego5.1"
+      "version": "1.0-1+meego5.1",
+      "release": "5t-v5-005"
     },
     {
       "package": "screenshot-meego",
       "name": "截图",
       "category": "系统工具",
       "description": "通过音量上键与电源键、悬浮按钮或状态菜单保存全屏 PNG。",
-      "version": "1.0-1+meego5.1"
+      "version": "1.0-1+meego5.1",
+      "release": "5t-v5-005"
     },
     {
       "package": "utdeck-meego",
       "name": "UTDeck",
       "category": "游戏工具",
       "description": "运行部分 32 位 Windows 窗口游戏，提供横屏触控。需自行准备游戏。",
-      "version": "0.3.116-1+meego5.1"
+      "version": "0.3.116-1+meego5.1",
+      "release": "5t-v5-005"
     },
     {
       "package": "utdeck-wine-5t",
@@ -53,6 +57,7 @@
       "category": "运行库",
       "description": "适配 OnePlus 5T 的 ARM64 Wine 与 WowBox64 运行环境。",
       "version": "11.16-20261209+meego5.1",
+      "release": "5t-v5-005",
       "runtime": true
     }
   ]

@@ -38,6 +38,7 @@ def change(name,text):
         { name: "Store", icon: "icons/meego/icon-l-ovi-store.png", glyph: "S", colorA: "#4197da", colorB: "#18329e" }],
         Catalog.guide ? [{name:"使用指南",icon:"icons/meego/icon-l-user-guide.png",glyph:"?",colorA:"#239dd5",colorB:"#146aa0"}] : [])'''+text[end:]
         replace('            id: appView\n', '''            id: appView
+            storeEntries:shell.apps.map(a=>a.name)
             onStoreLaunch:function(name){
                 if(["截图","小宝影院","录屏","UTDeck","使用指南"].includes(name))shell.openApp(name,shell.appOriginView)
             }
@@ -51,7 +52,7 @@ def change(name,text):
             }
 ''')
     else:
-        replace('    id: appView\n','    id: appView\n    signal storeLaunch(string name)\n    signal storeHome()\n')
+        replace('    id: appView\n','    id: appView\n    property var storeEntries: []\n    signal storeLaunch(string name)\n    signal storeHome()\n')
         replace('    readonly property var livePages: ({','    readonly property var livePages: ({\n        Store: storeLoader, "使用指南": guideLoader,')
         replace('        Loader {\n            id: phoneLoader','''        Loader {
             id: guideLoader
@@ -67,6 +68,8 @@ def change(name,text):
             active:appView.openApps.includes("Store")
             visible:appView.opened && appView.appName==="Store"
             source:"file:///opt/meego-store/Store.qml"
+            Binding { target:storeLoader.item; property:"openTasks"; value:appView.openApps; when:!!storeLoader.item }
+            Binding { target:storeLoader.item; property:"entries"; value:appView.storeEntries; when:!!storeLoader.item }
             Connections {
                 target:storeLoader.item
                 function onLaunch(name){appView.storeLaunch(name)}

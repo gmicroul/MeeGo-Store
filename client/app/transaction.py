@@ -1,5 +1,6 @@
 """One transaction per transient system unit. No local paths, shell commands or URLs from QML."""
 import fcntl
+import errno
 import hashlib
 import json
 import os
@@ -17,7 +18,7 @@ import catalog
 
 STATE=Path('/var/lib/meego-store')
 CANCEL=Path('/run/meego-store.cancel')
-LIMIT=32*1024*1024
+LIMIT=160*1024*1024
 
 
 class Refused(Exception): pass
@@ -25,6 +26,17 @@ class Refused(Exception): pass
 
 def need(ok,message):
     if not ok: raise Refused(message)
+
+
+def writable():
+    for path in ('/var/lib','/var/lib/dpkg','/opt','/usr'):
+        need(not os.statvfs(path).f_flag & os.ST_RDONLY,
+             '系统分区只读。请先将系统切换为可写，再重试。')
+
+
+def check_space(size):
+    free=min(shutil.disk_usage(STATE).free,shutil.disk_usage('/userdata').free)
+    need(free>size+128*1024*1024,'系统分区或共享存储空间不足，请清理后重试。')
 
 
 def report(message,progress=-1,cancel=False,done=False):
@@ -62,7 +74,8 @@ def fetch(proxy,args,limit,target=None):
              '/usr/bin/python3','-I','-B',str(APP/'transport.py'),proxy,*args]
     buf=bytearray()
     count=0
-    deadline=time.monotonic()+180
+    percent=-1
+    deadline=time.monotonic()+(1800 if target else 60)
     with subprocess.Popen(command,stdin=subprocess.DEVNULL,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,
                           cwd='/',env={'PATH':'/usr/bin:/bin','LANG':'C.UTF-8','HOME':'/home/phablet'}) as proc:
         try:
@@ -79,7 +92,10 @@ def fetch(proxy,args,limit,target=None):
                     if target is None:buf.extend(part)
                     else:
                         target.write(part)
-                        report('正在下载…',int(100*count/limit),True)
+                        value=100*count//limit
+                        if value!=percent:
+                            percent=value
+                            report('正在下载…',percent,True)
             need(proc.wait(timeout=3)==0,'下载失败，请检查网络或代理后重试。')
         finally:
             if proc.poll() is None:proc.kill()
@@ -114,7 +130,7 @@ def plan(action,name,old,new):
     need(name in catalog.MANAGED,'该软件包不在管理范围内。')
     if action=='remove':
         need(name!='meego-store' and old,'不允许卸载商店或未安装的应用。')
-    elif action=='install':need(not old and name=='meego-guide','应用已安装或不能独立安装，请刷新。')
+    elif action=='install':need(not old and name!='meego-store','应用已安装或不能独立安装，请刷新。')
     elif action=='upgrade':
         need(old and subprocess.run(['dpkg','--compare-versions',old,'lt',new]).returncode==0,'没有适用的更新。')
     else:raise Refused('未知操作。')
@@ -147,6 +163,15 @@ def simulate(action,name,path):
         output('dpkg','--no-act','-r' if action=='remove' else '-i',arg)
     except subprocess.CalledProcessError:
         raise Refused('依赖未满足、应用被依赖或系统正在安装。')
+
+
+def check_dependencies(action,name,apps,versions):
+    if action=='remove':
+        blocked=catalog.dependents(apps,versions,name)
+        need(not blocked,'仍被以下应用使用：'+'、'.join(apps[n]['name'] for n in blocked))
+    else:
+        missing=catalog.requirements(apps,versions,name)
+        need(not missing,'请先安装：'+'、'.join(apps[n]['name'] for n in missing))
 
 
 def apply(action,p,old,newdeb,backup):
@@ -187,10 +212,15 @@ def run(action,name,revision,digest,installed,proxy):
     report('正在验证最新目录…',-1,True)
     blob=fetch(proxy,['index'],catalog.LIMIT+64)
     p=resolve(blob[64:],blob[:64],name,int(revision),digest)
-    old=catalog.installed().get(name,'')
+    apps={item['package']:item for item in json.loads(blob[64:])['packages']}
+    versions=catalog.installed()
+    old=versions.get(name,'')
     need(old==installed,'已安装版本发生变化，请刷新。')
     plan(action,name,old,p['version'])
-    need(shutil.disk_usage(STATE).free>p['installedBytes']+p['bytes']+128*1024*1024,'剩余空间不足。')
+    check_dependencies(action,name,apps,versions)
+    if action=='remove':simulate(action,name,None)
+    payload=p['installedBytes'] if action!='remove' else 0
+    check_space(payload+(p['bytes'] if action!='remove' else 0))
     backup=STATE/(name+'.deb')
     with tempfile.TemporaryDirectory(dir=STATE) as tmp:
         path=Path(tmp)/(name+'.deb')
@@ -199,19 +229,25 @@ def run(action,name,revision,digest,installed,proxy):
             need(previous.get('version')==old and previous.get('package')==name,'没有可验证的旧版本恢复包。')
             try:validate(backup,previous)
             except (OSError,Refused):
+                check_space(payload+previous['bytes']+(p['bytes'] if action!='remove' else 0))
                 report('正在准备恢复包…',-1,True)
                 download(proxy,previous,path)
                 os.replace(path,backup)
         if action!='remove':download(proxy,p,path)
         report('正在检查依赖和安装状态…')
+        writable()
+        check_space(payload)
         guard()
-        need(catalog.installed().get(name,'')==old,'安装状态已改变。')
+        versions=catalog.installed()
+        need(versions.get(name,'')==old,'安装状态已改变。')
+        check_dependencies(action,name,apps,versions)
         simulate(action,name,path)
         need(not CANCEL.exists(),'下载已取消。')
         report('正在卸载…' if action=='remove' else '正在安装…')
         apply(action,p,old,path,backup)
-    report('商店已更新，重启手机后生效。' if name=='meego-store' else
-           {'install':'安装完成。','upgrade':'升级完成。','remove':'已卸载，用户数据保留。'}[action],done=True)
+    text={'install':'安装完成。','upgrade':'升级完成。','remove':'已卸载，用户数据保留。'}[action]
+    if name in catalog.DESKTOP or name=='meego-store':text+='请保存工作并重启手机以刷新桌面。'
+    report(text,done=True)
 
 
 if __name__=='__main__':
@@ -220,13 +256,18 @@ if __name__=='__main__':
     os.environ.update(PATH='/usr/sbin:/usr/bin:/sbin:/bin',HOME='/root',LANG='C.UTF-8',LC_ALL='C.UTF-8',
                       DEBIAN_FRONTEND='noninteractive')
     os.umask(0o077)
-    STATE.mkdir(mode=0o700,exist_ok=True)
-    lock=(STATE/'lock').open('a')
     try:
-        fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
-        run(*sys.argv[1:])
+        writable()
+        STATE.mkdir(mode=0o700,exist_ok=True)
+        with (STATE/'lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX|fcntl.LOCK_NB)
+            run(*sys.argv[1:])
     except Refused as exc:
         report(str(exc));sys.exit(1)
+    except OSError as exc:
+        report({errno.EROFS:'系统分区只读，请开启系统可写模式后重试。',
+                errno.ENOSPC:'存储空间不足。',errno.EAGAIN:'已有安装任务正在运行。'}.get(
+                    exc.errno,'无法访问安装文件，请检查系统状态。'));sys.exit(1)
     except Exception as exc:
         print(type(exc).__name__,file=sys.stderr)
         report('验证失败或系统繁忙，请刷新后重试。');sys.exit(1)
