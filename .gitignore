@@ -10,3 +10,8 @@
 __pycache__/
 /dist/
 /.venv/
+/client/out/
+/client/dist/
+/client/stage-*/
+/client/app/nav[0-4].png
+/client/app/qml/N9/Store/*.so

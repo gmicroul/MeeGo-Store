@@ -1,0 +1,73 @@
+{
+  "schema": 1,
+  "target": {
+    "device": "OnePlus 5T",
+    "system": "MeeGo v5",
+    "architecture": "arm64"
+  },
+  "revision": 1,
+  "batch": "5t-v5-001",
+  "packages": [
+    {
+      "package": "ibaotv-meego",
+      "name": "小宝影院",
+      "category": "影音娱乐",
+      "description": "浏览影片列表、搜索片名，支持横屏播放。",
+      "version": "0.2.2-1+meego5.3",
+      "status": "pending",
+      "bytes": 31596008,
+      "installedBytes": 122134528,
+      "depends": "libqt5quick5-gles, libqt5network5t64, libqt5multimedia5, libqt5multimedia5-plugins, qml-module-qtquick-window2, qml-module-qtquick2, qml-module-qtquick-layouts, qml-module-qtquick-controls2, qml-module-qtmultimedia, libpinyin15, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, util-linux, systemd",
+      "sha256": "24ddf514b446f68889f04c02ed3fbbaffdf8e933599948b08040da75e61abdd7"
+    },
+    {
+      "package": "sail-recorder-meego",
+      "name": "屏幕录制",
+      "category": "系统工具",
+      "description": "从桌面或状态菜单录制屏幕，保存为 MP4 视频。",
+      "version": "1.0-1+meego5.1",
+      "status": "pending",
+      "bytes": 263840,
+      "installedBytes": 1212416,
+      "depends": "python3-gi, python3, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, libx264-164, pulseaudio-utils, mount, util-linux, systemd",
+      "sha256": "bc410953bb2f710dce66ea0a79e65da4ad548df2d4fd4f22653c72acbb7e05f1"
+    },
+    {
+      "package": "screenshot-meego",
+      "name": "截图",
+      "category": "系统工具",
+      "description": "通过音量上键与电源键、悬浮按钮或状态菜单保存全屏 PNG。",
+      "version": "1.0-1+meego5.1",
+      "status": "pending",
+      "bytes": 278548,
+      "installedBytes": 1196032,
+      "depends": "utdeck-meego (= 0.3.116-1+meego5.1), sail-recorder-meego (= 1.0-1+meego5.1), ibaotv-meego (= 0.2.2-1+meego5.3), python3, util-linux, mount, systemd, pulseaudio-utils, sound-theme-freedesktop",
+      "sha256": "f18ff1f7be7ad5a4e3eadda1e43fe2a6487e14e350a77b89ea76f7e3b9b206a0"
+    },
+    {
+      "package": "utdeck-meego",
+      "name": "UTDeck",
+      "category": "游戏工具",
+      "description": "运行部分 32 位 Windows 窗口游戏，提供横屏触控。需自行准备游戏。",
+      "version": "0.3.116-1+meego5.1",
+      "status": "pending",
+      "bytes": 50916,
+      "installedBytes": 229376,
+      "depends": "utdeck-wine-5t (= 11.16-20261209+meego5.1), sail-recorder-meego (= 1.0-1+meego5.1), python3, util-linux, mount, systemd",
+      "sha256": "3e972fd04c51c716b57be2dd1fae832597134f736ad36dff66ddb4b1b1add97a"
+    },
+    {
+      "package": "utdeck-wine-5t",
+      "name": "UTDeck Wine 运行库",
+      "category": "运行库",
+      "description": "适配 OnePlus 5T 的 ARM64 Wine 与 WowBox64 运行环境。",
+      "version": "11.16-20261209+meego5.1",
+      "runtime": true,
+      "status": "pending",
+      "bytes": 128556402,
+      "installedBytes": 1052262400,
+      "depends": "libc6 (>= 2.38), libpulse0, libfreetype6, libfontconfig1",
+      "sha256": "6a6ef423d9aacea367facb55a2edeea8054a8abba76ee964a0abfb6e302ef0dc"
+    }
+  ]
+}

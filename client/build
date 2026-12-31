@@ -1,0 +1,17 @@
+#!/bin/bash
+set -euo pipefail
+cd "$(dirname "$0")"
+root=${V5:-$HOME/meego-ubuntu-oneplus5t}
+sdk=$root/out/n9-sdk
+target=$sdk/arm64/usr
+host=$sdk/host/usr
+qt=$target/include/aarch64-linux-gnu/qt6
+libs=$root/out/assembled-halium13-single-v5/system-root/usr/lib/aarch64-linux-gnu
+export LD_LIBRARY_PATH=$host/lib/x86_64-linux-gnu
+mkdir -p out app/qml/N9/Store
+args=(-Iout -I"$target/include" -I"$qt")
+for m in Core Gui Network Quick Qml;do args+=(-I"$qt/Qt$m");done
+"$host/lib/qt6/libexec/moc" "${args[@]}" src/plugin.cpp -o out/plugin.moc
+cxx=("$host/bin/aarch64-linux-gnu-g++-13" -B/usr/aarch64-linux-gnu/bin/ -std=c++17 -O2 -Wall -Wextra -fPIC -Wl,-z,defs,-z,relro,-z,now "${args[@]}" -L"$target/lib/aarch64-linux-gnu" -Wl,-rpath-link,"$libs:$libs/libproxy")
+"${cxx[@]}" -shared src/plugin.cpp -lQt6Quick -lQt6Qml -lQt6Network -lQt6Gui -lQt6Core -o app/qml/N9/Store/libmeegostore.so
+"${cxx[@]}" src/check.cpp -lQt6Qml -lQt6Core -o out/check
