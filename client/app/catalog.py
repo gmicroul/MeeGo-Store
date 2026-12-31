@@ -9,17 +9,49 @@ import sys
 import tempfile
 import time
 import urllib.request
+import urllib.parse
 
 APP = Path(__file__).resolve().parent
 CACHE = Path.home()/'.cache/meego-store/verified'
 API = 'https://api.github.com/repos/gmicroul/MeeGo-Store/git/'
 TARGET = {'device':'OnePlus 5T','system':'MeeGo v5','architecture':'arm64'}
 LIMIT = 512 * 1024
+MANAGED = {'meego-guide','meego-store'}
+RELEASES = 'https://github.com/gmicroul/MeeGo-Store/releases/download/'
+PROXY = ''
 
 
 def check(ok):
     if not ok:
         raise ValueError('invalid catalog')
+
+
+def proxy_address(value):
+    if not value:
+        return ''
+    m = re.fullmatch(r'(?:http://)?([A-Za-z0-9](?:[A-Za-z0-9.-]{0,251}[A-Za-z0-9])?):([0-9]{1,5})',value)
+    check(m and 0 < int(m[2]) <= 65535)
+    return 'http://'+m[1]+':'+m[2]
+
+
+class GithubOnly(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        url=urllib.parse.urlsplit(newurl)
+        check(url.scheme=='https' and url.netloc in ('github.com','api.github.com',
+              'release-assets.githubusercontent.com','objects.githubusercontent.com'))
+        return super().redirect_request(req,fp,code,msg,headers,newurl)
+
+
+def connect(request,timeout):
+    proxy=proxy_address(PROXY)
+    handler=urllib.request.ProxyHandler({'https':proxy} if proxy else {})
+    return urllib.request.build_opener(handler,GithubOnly()).open(request,timeout=timeout)
+
+
+def asset_url(p):
+    check(p['package'] in MANAGED and p['status']=='available')
+    check(re.fullmatch(r'[a-z0-9][a-zA-Z0-9.-]{0,63}',p['release']))
+    return RELEASES+p['release']+'/'+p['package']+'_arm64.deb'
 
 
 def verify(raw, signature):
@@ -45,13 +77,17 @@ def verify(raw, signature):
         check(re.fullmatch('[0-9][A-Za-z0-9.:+~-]*',p['version']))
         check(all(type(p[k]) is int and 0 < p[k] < 2**48 for k in ('bytes','installedBytes')))
         check(re.fullmatch('[a-f0-9]{64}',p['sha256']))
+        check(p['status'] in ('pending','available'))
+        if p['status']=='available' and name in MANAGED:
+            asset_url(p)
     return data
 
 
 def fetch(path):
-    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.1',
+    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.2',
+                                                       'Cache-Control':'no-cache',
                                                        'Accept':'application/vnd.github+json'})
-    with urllib.request.urlopen(request,timeout=6) as r:
+    with connect(request,6) as r:
         check(r.url.startswith(API))
         raw = r.read(2*LIMIT+1)
         check(len(raw) <= 2*LIMIT)
@@ -88,6 +124,8 @@ def emit(data, versions, source, warning='', checked=0):
         row = {k:p[k] for k in ('package','name','category','description','version','bytes','installedBytes')}
         current = versions.get(name,'')
         row['installed'] = current
+        row['available'] = name in MANAGED and p['status']=='available'
+        row['digest'] = p['sha256']
         row['runtime'] = p.get('runtime') is True
         row['newer'] = bool(current and current!=p['version'] and subprocess.run(
             ['/usr/bin/dpkg','--compare-versions',current,'lt',p['version']],timeout=2).returncode==0)
@@ -125,7 +163,7 @@ def run(force):
         emit(data,versions,source,'目录校验失败，仍显示上次验证的内容。',checked)
         return
     except Exception:
-        emit(data,versions,source,'无法连接 GitHub，正在显示离线目录。',checked)
+        emit(data,versions,source,'代理连接失败，请检查地址和端口。' if PROXY else '无法连接 GitHub，正在显示离线目录。',checked)
         return
     warning=''
     try:
@@ -144,4 +182,5 @@ if __name__=='__main__':
     if os.getuid()!=32011 or os.geteuid()!=32011:
         raise SystemExit('phablet only')
     os.umask(0o077)
+    PROXY=proxy_address(sys.argv[2]) if len(sys.argv)>2 else ''
     run(sys.argv[1]=='refresh')

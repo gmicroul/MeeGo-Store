@@ -13,12 +13,19 @@ Rectangle {
     readonly property var all: dataSet.rows || []
     readonly property var apps: all.filter(a=>!a.runtime)
     readonly property var groups: all.map(a=>a.category).filter((v,i,a)=>a.indexOf(v)===i)
-    readonly property var updates: all.filter(a=>a.newer)
+    readonly property var updates: all.filter(a=>a.newer && a.available)
     readonly property var titles: ["Store","分类","搜索","我的应用"]
     property int tab: 0
     property string group: ""
     property string selected: ""
     property bool typing: false
+    property bool proxyPage: false
+    property string error: ""
+    property var pending: null
+    property bool receipt: false
+    function ask(action){
+        pending={action:action,app:details,revision:dataSet.revision}
+    }
     readonly property var details: all.find(a=>a.package===selected) || null
     readonly property bool searching: tab===2 && !details
     readonly property string filter: search.text.toLowerCase().trim()
@@ -34,11 +41,14 @@ Rectangle {
         case "sail-recorder-meego":return "录屏"
         case "ibaotv-meego":return "小宝影院"
         case "utdeck-meego":return "UTDeck"
+        case "meego-guide":return "使用指南"
         default:return ""
         }
     }
     function icon(pkg){
+        if(["screenshot-meego","sail-recorder-meego","ibaotv-meego","utdeck-meego"].includes(pkg) && !all.some(a=>a.package===pkg && a.installed))pkg="utdeck-wine-5t"
         switch(pkg){
+        case "meego-guide":return "file:///home/phablet/n9-shell/icons/meego/icon-l-user-guide.png"
         case "screenshot-meego":return "file:///opt/screenshot-meego/ui/shot.png"
         case "sail-recorder-meego":return "file:///opt/sail-recorder-meego/ui/sail-recorder.png"
         case "ibaotv-meego":return "file:///opt/ibaotv-native/ibaotv-native-256.png"
@@ -48,19 +58,20 @@ Rectangle {
         }
     }
     function size(n){return n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB"}
-    function status(a){return a.newer?"新版本待上架":a.installed?"已安装":"待上架"}
+    function status(a){return a.newer?(a.available?"可升级":"新版本待上架"):a.installed?"已安装":a.available?"可安装":"待上架"}
     function showTab(i){
-        typing=false; selected="";group="";tab=i;list.contentY=0
+        typing=false;proxyPage=false;selected="";group="";tab=i;list.contentY=0
         if(i===2){typing=true;search.forceActiveFocus()}
         if(i===3)Catalog.refresh(false)
     }
     function back(){
         if(typing)typing=false
+        else if(proxyPage)proxyPage=false
         else if(selected)selected=""
         else if(group)group=""
         else if(tab===0)home()
     }
-    Component.onCompleted:Catalog.refresh(false)
+    Component.onCompleted:{receipt=Catalog.working;Catalog.refresh(false)}
     onGroupChanged:list.contentY=0
     onVisibleChanged: if(!visible)typing=false
     component Label:Text {
@@ -108,7 +119,7 @@ Rectangle {
         id:header;width:parent.width;height:80*page.u
         Label{
             visible:!page.searching;x:18*page.u;width:parent.width-2*x;height:parent.height
-            text:page.details?page.details.name:page.group||page.titles[page.tab]
+            text:page.proxyPage?"下载代理":page.details?page.details.name:page.group||page.titles[page.tab]
             font.pixelSize:40*page.u;font.weight:Font.Light;fontSizeMode:Text.HorizontalFit;minimumPixelSize:55
         }
         Rectangle{
@@ -129,7 +140,7 @@ Rectangle {
     }
     Flickable{
         id:list;anchors.top:header.bottom;anchors.bottom:bar.top;width:parent.width;clip:true
-        visible:!page.details;contentHeight:body.height+24*page.u
+        visible:!page.details && !page.proxyPage;contentHeight:body.height+24*page.u
         Column{
             id:body;width:parent.width
             Item{
@@ -137,6 +148,8 @@ Rectangle {
                 Button{anchors.verticalCenter:parent.verticalCenter;label:Catalog.busy?"正在检查…":"检查更新";onClicked:Catalog.refresh(true)}
             }
             Line{visible:page.tab===3 && !page.group;label:"更新";value:page.updates.length;onClicked:page.group="更新"}
+            Line{visible:page.tab===3 && !page.group;label:"下载代理";value:Catalog.proxy?"已启用":"直连";onClicked:{page.error="";address.text=Catalog.proxy;page.proxyPage=true}}
+            Info{visible:page.tab===3 && !page.group && !!page.dataSet.warning;text:page.dataSet.warning||"";color:"#ad370c"}
             Info{
                 visible:page.tab===3 && !page.group
                 text:(page.dataSet.checked?"上次检查："+Qt.formatDateTime(new Date(page.dataSet.checked*1000),"MM-dd hh:mm"):"随附目录")+"   ·   已安装 "+page.results.length+" 项"
@@ -175,12 +188,33 @@ Rectangle {
                 text:page.tab===2?"未找到匹配的应用":page.group?"当前目录中没有可更新的应用。":"尚未安装目录中的应用。"
             }
             Info{
-                visible:page.tab===0 || !!page.dataSet.warning
+                visible:page.tab===0 || (!!page.dataSet.warning && (page.tab!==3 || !!page.group))
                 text:page.dataSet.warning || (Catalog.busy?"正在更新目录…":page.dataSet.checked?"目录已验证  ·  "+Qt.formatDateTime(new Date(page.dataSet.checked*1000),"MM-dd hh:mm"):"随附目录")
                 horizontalAlignment:Text.AlignHCenter;color:"#676b6d";font.pixelSize:18*page.u
             }
             Button{visible:!!page.dataSet.warning && !Catalog.busy;label:"重试";blue:false;width:205*page.u;onClicked:Catalog.refresh(true)}
         }
+    }
+    Column{
+        visible:page.proxyPage;anchors.top:header.bottom;width:parent.width;spacing:12*page.u
+        Info{text:"HTTP 代理 · 主机名或 IPv4 地址和端口"}
+        Rectangle{
+            x:19*page.u;width:parent.width-2*x;height:56*page.u;radius:16*page.u;color:"white"
+            border.width:2*page.u;border.color:page.typing?"#0088ed":"#b1b1b1"
+            TextInput{
+                id:address;x:12*page.u;width:parent.width-2*x;height:parent.height;clip:true;maximumLength:265
+                font.pixelSize:24*page.u;verticalAlignment:TextInput.AlignVCenter;cursorVisible:page.typing
+                Label{anchors.verticalCenter:parent.verticalCenter;visible:!address.text;color:"#999";text:"例如 192.168.1.2:7890"}
+                TapHandler{onTapped:{page.typing=true;address.forceActiveFocus()}}
+            }
+        }
+        Info{text:page.error||"仅用于商店目录和安装包，不影响其他应用。保存后自动检查更新。";color:page.error?"#ad370c":"#555"}
+        Button{label:Catalog.busy?"正在检查…":"保存并启用";onClicked:{
+            if(Catalog.busy)return
+            if(!address.text.trim() || !Catalog.saveProxy(address.text)){page.error="请输入主机:端口，端口范围 1–65535。";return}
+            page.showTab(3)
+        }}
+        Button{label:"直连";blue:false;onClicked:if(!Catalog.busy && Catalog.saveProxy(""))page.showTab(3)}
     }
     Flickable{
         id:detail;anchors.fill:list;clip:true;visible:!!page.details;contentHeight:card.height+36*page.u
@@ -194,6 +228,10 @@ Rectangle {
                 Label{x:137*page.u;y:80*page.u;text:page.status(detail.app);color:"#555";font.pixelSize:20*page.u}
             }
             Button{visible:!!detail.app.installed && !!page.shortcut(detail.app.package);label:"打开";onClicked:page.launch(page.shortcut(detail.app.package))}
+            Item{visible:!!detail.app.available && !!detail.app.installed;width:1;height:10*page.u}
+            Button{visible:!!detail.app.available && (!detail.app.installed || !!detail.app.newer);label:detail.app.installed?"升级":"安装";onClicked:page.ask(detail.app.installed?"upgrade":"install")}
+            Item{visible:!!detail.app.newer;width:1;height:10*page.u}
+            Button{visible:!!detail.app.available && !!detail.app.installed && detail.app.package==="meego-guide";blue:false;label:"卸载";onClicked:page.ask("remove")}
             Item{height:18*page.u;width:1}
             Info{text:detail.app.description;color:"#292929";font.pixelSize:23*page.u}
             Rule{}
@@ -204,7 +242,7 @@ Rectangle {
             Info{visible:!!detail.app.requiresWine;text:"UTDeck 还需要 Wine 运行库，以上大小未计入依赖。"}
             Info{text:"适用设备：OnePlus 5T，MeeGo v5"}
             Rule{}
-            Info{text:"此版本尚未开放下载。已安装的应用仍可使用。"}
+            Info{visible:!detail.app.available;text:"此版本尚未开放下载。已安装的应用仍可使用。"}
         }
     }
     Rectangle{
@@ -216,7 +254,7 @@ Rectangle {
             x:16*page.u;width:48*page.u;height:width;radius:19*page.u;anchors.verticalCenter:parent.verticalCenter
             border.color:"#e4e4e4";border.width:2
             gradient:Gradient{GradientStop{position:0;color:"#eee"}GradientStop{position:1;color:"#a1a1a1"}}
-            Image{anchors.centerIn:parent;width:32*page.u;height:width;source:"nav0.png";opacity:page.tab===0 || page.details || page.group?1:0.25}
+            Image{anchors.centerIn:parent;width:32*page.u;height:width;source:"nav0.png";opacity:page.tab===0 || page.details || page.group || page.proxyPage?1:0.25}
         }
         MouseArea{width:80*page.u;height:parent.height;onClicked:page.back();Accessible.name:"返回"}
         Repeater{
@@ -234,8 +272,37 @@ Rectangle {
         id:keys;active:page.typing;anchors.bottom:parent.bottom;width:parent.width;height:item?item.height:0
         sourceComponent:N9.N9Keyboard{
             implicitHeight:keyHeight*4+candidateHeight+20
-            onCommit:function(text){if(text==="\r")page.typing=false;else edit(search,text)}
+            allowChinese:!page.proxyPage
+            Component.onCompleted:if(page.proxyPage)symbols=true
+            onCommit:function(text){if(text==="\r")page.typing=false;else edit(page.proxyPage?address:search,text)}
             onHideRequested:page.typing=false
+        }
+    }
+    Rectangle{
+        anchors.fill:parent;visible:!!page.pending || page.receipt || Catalog.working;color:"#88000000"
+        MouseArea{anchors.fill:parent}
+        Rectangle{
+            anchors.centerIn:parent;width:420*page.u;height:prompt.height+38*page.u;radius:20*page.u;color:"#eff0f1"
+            Column{
+                id:prompt;y:17*page.u;width:parent.width;spacing:12*page.u
+                readonly property var op:Catalog.operation
+                readonly property string verb:page.pending?({install:"安装",upgrade:"升级",remove:"卸载"})[page.pending.action]:""
+                Info{
+                    text:page.pending?prompt.verb+"「"+page.pending.app.name+"」？\n"+(page.pending.action==="remove"?"将保留用户数据。":page.pending.app.version+"  ·  "+page.size(page.pending.app.bytes)):
+                        (prompt.op.message||"正在准备…")+(Catalog.working && prompt.op.progress>=0?"  "+prompt.op.progress+"%":"")
+                    color:"#222";font.pixelSize:24*page.u;horizontalAlignment:Text.AlignHCenter
+                }
+                Button{visible:!!page.pending;label:Catalog.busy?"正在检查…":"确认"+prompt.verb;onClicked:{
+                    if(Catalog.busy)return
+                    let p=page.pending
+                    page.pending=null;page.receipt=true
+                    Catalog.transact(p.action,p.app.package,p.revision,p.app.digest,p.app.installed)
+                }}
+                Button{visible:!!page.pending || !Catalog.working || !!prompt.op.cancellable;blue:false
+                    label:page.pending?"取消":Catalog.working?"取消下载":"完成"
+                    onClicked:{if(Catalog.working)Catalog.cancel();else{page.pending=null;page.receipt=false}}
+                }
+            }
         }
     }
 }

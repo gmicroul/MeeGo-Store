@@ -10,7 +10,7 @@ trap 'rm -rf -- "$stage"' EXIT
 dest=$stage/opt/meego-store
 conf=$stage/usr/lib/systemd/system/n9-shell.service.d
 mkdir -p "$stage/DEBIAN" "$dest/qml/N9/Store" "$conf" dist
-install -m644 app/{catalog.py,launch.py,index.json,index.json.sig,store.pub,Store.qml,nav[0-4].png} "$dest/"
+install -m644 app/{catalog.py,launch.py,transaction.py,transport.py,index.json,index.json.sig,store.pub,Store.qml,nav[0-4].png} "$dest/"
 install -m644 app/qml/N9/Store/{qmldir,libmeegostore.so} "$dest/qml/N9/Store/"
 cat >"$conf/99-meego-store.conf" <<'EOF'
 [Service]
@@ -20,15 +20,15 @@ ExecStart=/usr/bin/python3 -I -B /opt/meego-store/launch.py
 EOF
 cat >"$stage/DEBIAN/control" <<EOF
 Package: meego-store
-Version: 0.1.0-1+meego5.1
+Version: 0.2.0-1+meego5.1
 Section: utils
 Priority: optional
 Architecture: arm64
 Maintainer: MeeGo 5T local build <local@localhost>
 Installed-Size: $(du -sk "$dest" | cut -f1)
-Depends: screenshot-meego (= 1.0-1+meego5.1), python3, openssl, ca-certificates, util-linux, mount, systemd
-Description: MeeGo Store preview for OnePlus 5T MeeGo v5
- Signed GitHub catalog, search, categories, installed apps and update check.
+Depends: python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt
+Description: MeeGo Store for OnePlus 5T MeeGo v5
+ Signed GitHub catalog, optional HTTP proxy and managed package transactions.
 EOF
 cat >"$stage/DEBIAN/postinst" <<'EOF'
 #!/bin/sh
@@ -40,7 +40,7 @@ find "$stage" -type d -exec chmod 755 {} +
 chmod 755 "$stage"/DEBIAN/post*
 chmod -R go-w "$stage"
 (cd "$stage" && find opt usr -type f -print0 | LC_ALL=C sort -z | xargs -0 md5sum >DEBIAN/md5sums)
-deb=meego-store_0.1.0-1+meego5.1_arm64.deb
+deb=meego-store_0.2.0-1+meego5.1_arm64.deb
 dpkg-deb --root-owner-group -Zxz -b "$stage" "dist/$deb"
 cd dist
 sha256sum "$deb" > "$deb.sha256"

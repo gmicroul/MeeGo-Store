@@ -62,7 +62,7 @@ class ReaderTests(unittest.TestCase):
 
     def test_rollback_and_conflict(self):
         old = catalog.verify(self.index,self.sig)
-        for rev in (1,2):
+        for rev in (old['revision'],old['revision']+1):
             with patch.object(catalog,'verify',side_effect=[dict(old,revision=rev),old]):
                 self.remote.return_value = (b'other',self.sig)
                 self.assertIn('校验失败',self.read()[-1]['warning'])

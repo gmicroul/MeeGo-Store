@@ -5,9 +5,32 @@
     "system": "MeeGo v5",
     "architecture": "arm64"
   },
-  "revision": 1,
-  "batch": "5t-v5-001",
+  "revision": 3,
+  "batch": "5t-v5-003",
   "packages": [
+    {
+      "package": "meego-guide",
+      "name": "使用指南",
+      "category": "帮助",
+      "description": "离线阅读 MeeGo v5 桌面手势、任务切换和商店使用说明。新版增加代理、截图和录屏说明。",
+      "version": "1.1.0-1+meego5.1",
+      "release": "guide-v1.1.0",
+      "previous": {
+        "package": "meego-guide",
+        "version": "1.0.0-1+meego5.1",
+        "release": "guide-v1.0.0",
+        "status": "available",
+        "bytes": 2192,
+        "installedBytes": 16384,
+        "depends": "",
+        "sha256": "c2069682920f4cc956fe51d8346f28ee5bd236ff1a9879ecd51a7917649b6ab2"
+      },
+      "status": "available",
+      "bytes": 2444,
+      "installedBytes": 16384,
+      "depends": "",
+      "sha256": "faf1215e5593ee55f8fdd9a98368a0374242e23012290987ae36b67a7d2d1732"
+    },
     {
       "package": "ibaotv-meego",
       "name": "小宝影院",
