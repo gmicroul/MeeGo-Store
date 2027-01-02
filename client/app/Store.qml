@@ -50,6 +50,7 @@ Rectangle {
         case "ibaotv-meego":return "小宝影院"
         case "utdeck-meego":return "UTDeck"
         case "meego-guide":return "使用指南"
+        case "silisili-meego":return "silisili"
         default:return ""
         }
     }
@@ -57,6 +58,7 @@ Rectangle {
         if(["screenshot-meego","sail-recorder-meego","ibaotv-meego","utdeck-meego"].includes(pkg) && !all.some(a=>a.package===pkg && a.installed))pkg="utdeck-wine-5t"
         switch(pkg){
         case "meego-guide":return "file:///home/phablet/n9-shell/icons/meego/icon-l-user-guide.png"
+        case "silisili-meego":return all.some(a=>a.package===pkg && a.installed) ? "file:///opt/silisili/icon.png" : "file:///home/phablet/n9-shell/icons/meego/icon-l-package-manager-main-view.png"
         case "notes-clipboard-meego":return "file:///home/phablet/n9-shell/icons/meego/icon-l-notes.png"
         case "linuxdo-meego":return all.some(a=>a.package===pkg && a.installed) ? "file:///opt/linuxdo-meego/icon.png" : "file:///home/phablet/n9-shell/icons/meego/icon-l-package-manager-main-view.png"
         case "screenshot-meego":return "file:///opt/screenshot-meego/ui/shot.png"
@@ -68,7 +70,7 @@ Rectangle {
         }
     }
     function size(n){return n<1048576?Math.max(1,Math.round(n/1024))+" KiB":(n/1048576).toFixed(1)+" MiB"}
-    function status(a){return a.newer?(a.available?"可升级":"新版本待上架"):a.installed?"已安装":a.available?"可安装":"待上架"}
+    function status(a){return a.reason?(a.installed?"已安装":"需适配"):a.newer?(a.available?"可升级":"新版本待上架"):a.installed?"已安装":a.available?"可安装":"待上架"}
     function showTab(i){
         typing=false;proxyPage=false;ancestors=[];selected="";group="";tab=i;list.contentY=0
         if(i===2){typing=true;search.forceActiveFocus()}
@@ -268,9 +270,9 @@ Rectangle {
             Info{text:"安装包："+page.size(detail.app.bytes)+"    安装后："+page.size(detail.app.installedBytes)}
             Info{visible:!!detail.app.requirements.length;text:"直接依赖："+detail.app.requirements.join("、")}
             Info{visible:!!detail.app.requiresWine;text:"UTDeck 还需要 Wine 运行库，以上大小未计入依赖。"}
-            Info{text:"适用设备：OnePlus 5T，MeeGo v5"}
+            Info{text:detail.app.package==="silisili-meego"?"适用设备：OnePlus 5T，需适配桌面":"适用设备：OnePlus 5T，MeeGo"}
             Rule{}
-            Info{visible:!detail.app.available;text:"此版本尚未开放下载。已安装的应用仍可使用。"}
+            Info{visible:!detail.app.available;text:detail.app.reason || "此版本尚未开放下载。已安装的应用仍可使用。"}
         }
     }
     Rectangle{

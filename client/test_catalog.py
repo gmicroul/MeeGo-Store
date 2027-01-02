@@ -51,6 +51,21 @@ class ReaderTests(unittest.TestCase):
                 self.assertEqual(rows[name]['missing'],[])
             self.assertTrue(rows['meego-store']['available'])
 
+    def test_silisili_desktop_support(self):
+        for versions, enabled, allowed, missing in [
+            ({},True,False,[]),
+            ({'n9-store-v6':'1.0.0-1+meego6.2'},True,False,[]),
+            ({'n9-store-v6':'1.0.0-1+meego6.4'},True,True,[]),
+            ({'n9-settings':'1.0.0-1+meego6.1'},False,False,[]),
+            ({'n9-settings':'1.0.0-1+meego6.1'},True,True,['linuxdo-meego']),
+        ]:
+            with patch.object(catalog,'SILISILI_ENABLED',enabled), patch.object(catalog,'installed',return_value=versions):
+                row=next(a for a in self.read()[-1]['rows'] if a['package']=='silisili-meego')
+            self.assertEqual(row['available'],allowed)
+            self.assertEqual(bool(row['reason']),not allowed)
+            self.assertEqual([a['package'] for a in row['missing']],missing)
+            self.assertEqual(row['extensionTask'],'silisili')
+
     def test_no_cache_replacement_on_invalid_signature(self):
         self.read()
         self.remote.return_value = (self.index+b' ',self.sig)

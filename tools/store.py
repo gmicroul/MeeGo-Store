@@ -14,7 +14,8 @@ REPO = 'gmicroul/MeeGo-Store'
 API = 'repos/' + REPO
 TARGET = {'device': 'OnePlus 5T', 'system': 'MeeGo v5', 'architecture': 'arm64'}
 SUPPORTED = {'meego-store','meego-guide','ibaotv-meego','sail-recorder-meego',
-             'screenshot-meego','utdeck-meego','utdeck-wine-5t','linuxdo-meego','notes-clipboard-meego'}
+             'screenshot-meego','utdeck-meego','utdeck-wine-5t','linuxdo-meego','notes-clipboard-meego',
+             'silisili-meego'}
 INDEX = ROOT / 'index.json'
 SIG = ROOT / 'index.json.sig'
 PUB = ROOT / 'store.pub'

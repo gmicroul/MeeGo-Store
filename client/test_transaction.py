@@ -83,13 +83,27 @@ class TransactionTests(unittest.TestCase):
         data=tx.catalog.verify((tx.APP/'index.json').read_bytes(),(tx.APP/'index.json.sig').read_bytes())
         apps={p['package']:p for p in data['packages']}
         plugin=(tx.APP.parent/'src/plugin.cpp').read_text()
-        for name in ('linuxdo-meego','notes-clipboard-meego'):
+        for name in ('linuxdo-meego','notes-clipboard-meego','silisili-meego'):
             app=apps[name]
             self.assertIn('"'+name+'"',plugin)
             self.assertTrue(tx.catalog.asset_url(app).endswith('/'+name+'_arm64.deb'))
             tx.plan('install',name,'',app['version'])
             tx.plan('remove',name,app['version'],app['version'])
-            tx.check_dependencies('remove',name,apps,{n:p['version'] for n,p in apps.items()})
+            tx.check_dependencies('remove',name,apps,{'n9-store-v6':'1.0.0-1+meego6.4',**{n:p['version'] for n,p in apps.items()}})
+
+    def test_silisili_requires_supported_desktop(self):
+        data=tx.catalog.verify((tx.APP/'index.json').read_bytes(),(tx.APP/'index.json.sig').read_bytes())
+        apps={p['package']:p for p in data['packages']}
+        name='silisili-meego'
+        with self.assertRaisesRegex(tx.Refused,'桌面'):
+            tx.check_dependencies('install',name,apps,{})
+        versions={'n9-settings':'1.0.0-1+meego6.1'}
+        with self.assertRaisesRegex(tx.Refused,'LINUX DO'):
+            tx.check_dependencies('install',name,apps,versions)
+        versions['linuxdo-meego']=apps['linuxdo-meego']['version']
+        tx.check_dependencies('install',name,apps,versions)
+        with self.assertRaisesRegex(tx.Refused,'silisili'):
+            tx.check_dependencies('remove','linuxdo-meego',apps,dict(versions,**{name:apps[name]['version']}))
 
     def test_digest_before_dpkg(self):
         deb=self.root/'guide.deb';deb.write_bytes(b'bad')

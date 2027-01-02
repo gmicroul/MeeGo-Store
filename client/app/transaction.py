@@ -170,6 +170,8 @@ def check_dependencies(action,name,apps,versions):
         blocked=catalog.dependents(apps,versions,name)
         need(not blocked,'仍被以下应用使用：'+'、'.join(apps[n]['name'] for n in blocked))
     else:
+        reason=catalog.compatibility(name,versions)
+        need(not reason,reason)
         missing=catalog.requirements(apps,versions,name)
         need(not missing,'请先安装：'+'、'.join(apps[n]['name'] for n in missing))
 

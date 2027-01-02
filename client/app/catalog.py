@@ -17,9 +17,10 @@ API = 'https://api.github.com/repos/gmicroul/MeeGo-Store/git/'
 TARGET = {'device':'OnePlus 5T','system':'MeeGo v5','architecture':'arm64'}
 LIMIT = 512 * 1024
 DESKTOP = {'ibaotv-meego','sail-recorder-meego','utdeck-meego','screenshot-meego'}
-EXTENSIONS = {'linuxdo-meego':'LINUX DO', 'notes-clipboard-meego':'Notes'}
+EXTENSIONS = {'linuxdo-meego':'LINUX DO', 'notes-clipboard-meego':'Notes', 'silisili-meego':'silisili'}
 MANAGED = DESKTOP | EXTENSIONS.keys() | {'meego-guide','meego-store','utdeck-wine-5t'}
 EXTENSIONS_ENABLED = True
+SILISILI_ENABLED = True
 RELEASES = 'https://github.com/gmicroul/MeeGo-Store/releases/download/'
 PROXY = ''
 
@@ -87,7 +88,7 @@ def verify(raw, signature):
 
 
 def fetch(path):
-    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.3.1',
+    request = urllib.request.Request(API+path, headers={'User-Agent':'MeeGo-Store-5T/0.3.2',
                                                        'Cache-Control':'no-cache',
                                                        'Accept':'application/vnd.github+json'})
     with connect(request,6) as r:
@@ -120,8 +121,22 @@ def installed():
             if a=='arm64' and s=='installed'}
 
 
-def dependencies(p):
-    return [(n,v) for n,v in re.findall(r'([a-z0-9.+-]+) \(= ([^)]*)\)',p['depends']) if n in MANAGED]
+def dependencies(p,versions):
+    result = [(n,v) for n,v in re.findall(r'([a-z0-9.+-]+) \(= ([^)]*)\)',p['depends']) if n in MANAGED]
+    # The Settings launcher composes the reader's views. Native v6 does not need it.
+    if p.get('package')=='silisili-meego' and 'n9-store-v6' not in versions:
+        result.append(('linuxdo-meego','0.1.0-1+meego5.6'))
+    return result
+
+
+def compatibility(name,versions):
+    if name!='silisili-meego':return ''
+    if 'n9-store-v6' in versions:
+        if versions['n9-store-v6']!='1.0.0-1+meego6.4':return '需要 V6 商店适配包 6.4。'
+    elif versions.get('n9-settings')!='1.0.0-1+meego6.1':
+        return '此桌面缺少兼容的 Settings 或 V6 商店适配包。'
+    if not SILISILI_ENABLED:return '请保存工作并重新加载桌面，启用 Store 0.3.2。'
+    return ''
 
 
 def requirements(apps,versions,name):
@@ -130,7 +145,7 @@ def requirements(apps,versions,name):
     result=[]
     def visit(pkg,stack):
         check(pkg not in stack)
-        for dep,version in dependencies(apps[pkg]):
+        for dep,version in dependencies(apps[pkg],versions):
             check(apps[dep]['version']==version)
             if versions.get(dep)==version or dep in result:continue
             visit(dep,stack|{pkg})
@@ -140,7 +155,7 @@ def requirements(apps,versions,name):
 
 
 def dependents(apps,versions,name):
-    return [pkg for pkg,p in apps.items() if pkg in versions and name in dict(dependencies(p))]
+    return [pkg for pkg,p in apps.items() if pkg in versions and name in dict(dependencies(p,versions))]
 
 
 def emit(data, versions, source, warning='', checked=0):
@@ -158,9 +173,11 @@ def emit(data, versions, source, warning='', checked=0):
         row['runtime'] = p.get('runtime') is True
         row['newer'] = bool(current and current!=p['version'] and subprocess.run(
             ['/usr/bin/dpkg','--compare-versions',current,'lt',p['version']],timeout=2).returncode==0)
-        direct = [n for n,v in dependencies(p)]
+        row['reason'] = compatibility(name,versions)
+        if row['reason']:row['available']=False
+        direct = [n for n,v in dependencies(p,versions)] if not row['reason'] else []
         row['requirements'] = [apps[n]['name'] for n in direct]
-        missing=requirements(apps,versions,name)
+        missing=requirements(apps,versions,name) if not row['reason'] else []
         row['missing']=[{'name':apps[n]['name'],'package':n,'bytes':apps[n]['bytes']} for n in missing]
         row['blockedBy']=[apps[n]['name'] for n in dependents(apps,versions,name)]
         row['desktop']=name in DESKTOP
@@ -217,6 +234,7 @@ if __name__=='__main__':
     os.umask(0o077)
     # A running 0.3.0 desktop still uses its original C++ allowlist after
     # updating the files on disk. Hide unsupported actions until reload.
-    EXTENSIONS_ENABLED = sys.argv[3:] == ['extensions']
+    SILISILI_ENABLED = sys.argv[3:] == ['extensions','silisili']
+    EXTENSIONS_ENABLED = SILISILI_ENABLED or sys.argv[3:] == ['extensions']
     PROXY=proxy_address(sys.argv[2]) if len(sys.argv)>2 else ''
     run(sys.argv[1]=='refresh')

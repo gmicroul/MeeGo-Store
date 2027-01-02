@@ -2,7 +2,7 @@
 set -euo pipefail
 cd "$(dirname "$0")"
 root=${V5:-$HOME/meego-ubuntu-oneplus5t}
-sdk=$root/out/n9-sdk
+sdk=${N9_SDK:-$root/out/n9-sdk}
 target=$sdk/arm64/usr
 host=$sdk/host/usr
 qt=$target/include/aarch64-linux-gnu/qt6
