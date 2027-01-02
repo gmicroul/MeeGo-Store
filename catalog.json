@@ -1,6 +1,6 @@
 {
-  "revision": 9,
-  "batch": "5t-v5-009",
+  "revision": 11,
+  "batch": "5t-v5-011",
   "packages": [
     {
       "package": "meego-guide",
@@ -15,10 +15,18 @@
       "package": "meego-store",
       "name": "MeeGo Store",
       "category": "系统工具",
-      "description": "支持安装 LINUX DO 和 Notes 剪贴板补丁。请先升级商店并重启手机，再安装新应用。0.2.1 及更早版本请从 GitHub 手动升级。",
-      "version": "0.3.1-1+meego5.1",
-      "release": "client-v0.3.1",
-      "previous": {"version": "0.3.0-1+meego5.1", "release": "client-v0.3.0"}
+      "description": "支持管理 silisili，增加桌面兼容性检查。升级后请保存工作并重新加载桌面。原生 V6 需先匹配商店适配包 6.4；6.2 和 6.3 请保留 Store 0.3.1。",
+      "version": "0.3.2-1+meego5.1",
+      "release": "client-v0.3.2",
+      "previous": {"version": "0.3.1-1+meego5.1", "release": "client-v0.3.1"}
+    },
+    {
+      "package": "silisili-meego",
+      "name": "silisili",
+      "category": "影音娱乐",
+      "description": "哔哩哔哩（Bilibili）非官方客户端。支持推荐、热门、中文搜索、播放、分集、评论、扫码登录和本地收藏。需 Store 0.3.2 及适配桌面（V6 商店适配包 6.4，或 Settings 6.1 搭配 LINUX DO）。装卸后重新加载桌面。",
+      "version": "1.0.0-1+meego6.2",
+      "release": "silisili-v1.0.0"
     },
     {
       "package": "linuxdo-meego",

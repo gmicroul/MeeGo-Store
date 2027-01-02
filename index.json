@@ -5,8 +5,8 @@
     "system": "MeeGo v5",
     "architecture": "arm64"
   },
-  "revision": 9,
-  "batch": "5t-v5-009",
+  "revision": 11,
+  "batch": "5t-v5-011",
   "packages": [
     {
       "package": "meego-guide",
@@ -35,24 +35,37 @@
       "package": "meego-store",
       "name": "MeeGo Store",
       "category": "系统工具",
-      "description": "支持安装 LINUX DO 和 Notes 剪贴板补丁。请先升级商店并重启手机，再安装新应用。0.2.1 及更早版本请从 GitHub 手动升级。",
-      "version": "0.3.1-1+meego5.1",
-      "release": "client-v0.3.1",
+      "description": "支持管理 silisili，增加桌面兼容性检查。升级后请保存工作并重新加载桌面。原生 V6 需先匹配商店适配包 6.4；6.2 和 6.3 请保留 Store 0.3.1。",
+      "version": "0.3.2-1+meego5.1",
+      "release": "client-v0.3.2",
       "previous": {
         "package": "meego-store",
-        "version": "0.3.0-1+meego5.1",
-        "release": "client-v0.3.0",
+        "version": "0.3.1-1+meego5.1",
+        "release": "client-v0.3.1",
         "status": "available",
-        "bytes": 347548,
+        "bytes": 347660,
         "installedBytes": 1724416,
         "depends": "python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt",
-        "sha256": "3e20e482f26f998dc047a6505ca50405af59df5547c80e8ff002c09aa48d7ed2"
+        "sha256": "7ecced6822bc2f2fb5ee6d5fca621cbb1c65981e08f397d7936c56d13b125955"
       },
       "status": "available",
-      "bytes": 347660,
+      "bytes": 348852,
       "installedBytes": 1724416,
       "depends": "python3 (>= 3.11), openssl, ca-certificates, util-linux, mount, systemd, apt",
-      "sha256": "7ecced6822bc2f2fb5ee6d5fca621cbb1c65981e08f397d7936c56d13b125955"
+      "sha256": "91c564ee7c75c5a78780ef9a15c2b679ee143e70cedfcca842ec35f6e87c843f"
+    },
+    {
+      "package": "silisili-meego",
+      "name": "silisili",
+      "category": "影音娱乐",
+      "description": "哔哩哔哩（Bilibili）非官方客户端。支持推荐、热门、中文搜索、播放、分集、评论、扫码登录和本地收藏。需 Store 0.3.2 及适配桌面（V6 商店适配包 6.4，或 Settings 6.1 搭配 LINUX DO）。装卸后重新加载桌面。",
+      "version": "1.0.0-1+meego6.2",
+      "release": "silisili-v1.0.0",
+      "status": "available",
+      "bytes": 121792,
+      "installedBytes": 356352,
+      "depends": "n9-store-v6 (>= 1.0.0-1+meego6.4) | n9-settings (= 1.0.0-1+meego6.1), n9-store-v6 (>= 1.0.0-1+meego6.4) | linuxdo-meego (>= 0.1.0-1+meego5.6), python3-requests, libqrencode4, gstreamer1.0-plugins-base, gstreamer1.0-plugins-good, gstreamer1.0-plugins-bad, util-linux",
+      "sha256": "e6c58d40687ad0c6c0ec46ef41376edd39cc6dbb122f531fbd25a1543c223de6"
     },
     {
       "package": "linuxdo-meego",
